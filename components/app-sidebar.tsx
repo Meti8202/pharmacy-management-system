@@ -50,10 +50,10 @@ const items = [
 
 export function AppSidebar() {
      return (
-          <Sidebar >
-               <SidebarContent className="bg-cyan-950 text-background" >
+          <Sidebar>
+               <SidebarContent>
                     <SidebarGroup>
-                         <SidebarGroupLabel className="text-lg font-bold text-background mb-2 px-2">
+                         <SidebarGroupLabel className="text-lg font-bold text-primary mb-2 px-2">
                               PharmaSys
                          </SidebarGroupLabel>
                          <SidebarGroupContent>
@@ -74,8 +74,8 @@ export function AppSidebar() {
                     </SidebarGroup>
                </SidebarContent>
 
-               <SidebarFooter className="bg-cyan-950">
-                    <div className="  flex items-center gap-3 p-2 border-t">
+               <SidebarFooter>
+                    <div className="flex items-center gap-3 p-2 border-t">
                          <Avatar className="h-9 w-9">
                               <AvatarFallback className="bg-primary text-primary-foreground text-sm">
                                    AU
@@ -87,11 +87,11 @@ export function AppSidebar() {
                                    Admin
                               </Badge>
                          </div>
+
+
                          <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                   <button className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent">
-                                        <ChevronUp className="h-4 w-4" />
-                                   </button>
+                              <DropdownMenuTrigger className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent outline-none">
+                                   <ChevronUp className="h-4 w-4" />
                               </DropdownMenuTrigger>
                               <DropdownMenuContent side="top" align="end" className="w-48">
                                    <DropdownMenuItem>
@@ -104,6 +104,7 @@ export function AppSidebar() {
                                    </DropdownMenuItem>
                               </DropdownMenuContent>
                          </DropdownMenu>
+
                     </div>
                </SidebarFooter>
           </Sidebar>

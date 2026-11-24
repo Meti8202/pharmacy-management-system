@@ -1,6 +1,7 @@
 "use client"
 
 import { usePathname } from "next/navigation"
+import { useEffect, useState } from "react"
 import { FileText, ShoppingCart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -21,18 +22,26 @@ export function Topbar() {
      const pathname = usePathname()
      const title = PAGE_TITLES[pathname] || "Page"
 
-     const today = new Date().toLocaleDateString("en-US", {
-          weekday: "long",
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-     })
+     const [today, setToday] = useState("")
+
+     useEffect(() => {
+          setToday(
+               new Date().toLocaleDateString("en-US", {
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+               })
+          )
+     }, [])
 
      return (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                <div>
                     <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-                    <p className="text-sm text-muted-foreground mt-1">{today}</p>
+                    <p className="text-sm text-muted-foreground mt-1 min-h-[1.25rem]">
+                         {today}
+                    </p>
                </div>
                <div className="flex items-center gap-2">
                     <Button variant="outline" size="sm">
