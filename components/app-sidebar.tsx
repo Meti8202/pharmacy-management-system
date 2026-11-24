@@ -74,8 +74,8 @@ export function AppSidebar() {
                     </SidebarGroup>
                </SidebarContent>
 
-               <SidebarFooter>
-                    <div className="flex items-center gap-3 p-2 border-t">
+               <SidebarFooter className="bg-cyan-950">
+                    <div className="  flex items-center gap-3 p-2 border-t">
                          <Avatar className="h-9 w-9">
                               <AvatarFallback className="bg-primary text-primary-foreground text-sm">
                                    AU

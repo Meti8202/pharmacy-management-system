@@ -29,7 +29,7 @@ export function Topbar() {
      })
 
      return (
-          <div className="bg-cyan-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
                <div>
                     <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
                     <p className="text-sm text-muted-foreground mt-1">{today}</p>
