@@ -38,10 +38,10 @@ const items = [
 
 export function AppSidebar() {
      return (
-          <Sidebar className="bg-teal-800 ">
-               <SidebarContent>
+          <Sidebar>
+               <SidebarContent className="bg-cyan-950 text-background">
                     <SidebarGroup>
-                         <SidebarGroupLabel className="text-lg font-bold text-primary mb-2 px-2">
+                         <SidebarGroupLabel className="text-lg font-bold text-background mb-2 px-2">
                               PharmaSys
                          </SidebarGroupLabel>
                          <SidebarGroupContent>
