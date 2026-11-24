@@ -72,7 +72,7 @@ export default function LoginPage() {
      return (
           <div className="grid min-h-screen lg:grid-cols-2">
                {/* ---------- brand panel ---------- */}
-               <div className="hidden lg:flex flex-col justify-between bg-cyan-950 p-10 text-slate-50">
+               <div className="hidden lg:flex flex-col justify-between bg-[#0f172a] p-10 text-slate-50">
                     <div className="flex items-center gap-2">
                          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary">
                               <p>logo</p>
@@ -235,7 +235,7 @@ export default function LoginPage() {
 
                {/* ---------- contact admin dialog ---------- */}
                <Dialog open={contactOpen} onOpenChange={setContactOpen}>
-                    <DialogContent className="sm:max-w-md">
+                    <DialogContent className="sm:max-w-md bg-background ">
                          <DialogHeader>
                               <DialogTitle>
                                    {contactReason === "password" ? "Reset your password" : "Request an account"}
@@ -247,21 +247,21 @@ export default function LoginPage() {
                               </DialogDescription>
                          </DialogHeader>
 
-                         <div className="space-y-3 pt-2">
-                              <div className="rounded-lg border p-3">
+                         <div className="space-y-3 pt-2 ">
+                              <div className="rounded-lg border p-3 ">
                                    <p className="text-sm font-medium">System Administrator</p>
-                                   <p className="text-xs text-muted-foreground">Prime Digital Solution PLC</p>
-                                   <div className="mt-3 space-y-2 text-sm">
+
+                                   <div className="mt-3 space-y-2">
                                         <a
                                              href="mailto:admin@pharmacy.example?subject=Pharmacy%20System%20Access%20Request"
-                                             className="flex items-center gap-2 text-primary hover:underline"
+                                             className="flex items-center gap-2 text-foreground hover:underline"
                                         >
                                              <Mail className="h-4 w-4" />
                                              admin@pharmacy.example
                                         </a>
                                         <a
                                              href="tel:+251110000000"
-                                             className="flex items-center gap-2 text-primary hover:underline"
+                                             className="flex items-center gap-2 text-foreground hover:underline"
                                         >
                                              <Phone className="h-4 w-4" />
                                              +251 11 000 0000
