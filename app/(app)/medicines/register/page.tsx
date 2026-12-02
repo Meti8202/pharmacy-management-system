@@ -14,7 +14,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
 
-// 1. Strict validation schema
 const medicineFormSchema = z.object({
      brandName: z.string().min(2, "Brand name is required (min 2 characters)."),
      genericName: z.string().min(2, "Generic name is required (min 2 characters)."),
@@ -32,13 +31,11 @@ const medicineFormSchema = z.object({
 
 type MedicineFormValues = z.infer<typeof medicineFormSchema>
 
-// Dropdown options
 const categories = ["", "Antibiotics", "Analgesics", "Antidiabetics", "Antacids", "Antihistamines", "Respiratory", "Cardiovascular", "Vitamins", "Gastrointestinal"]
 const dosageForms = ["", "Tablet", "Capsule", "Syrup", "Injection", "Inhaler", "Cream", "Drops", "Ointment"]
 const strengthUnits = ["", "mg", "g", "mcg", "mL", "IU", "%"]
 const packagingUnits = ["", "Strip of 10", "Strip of 14", "Box of 20", "Box of 30", "Box of 14", "Bottle 100 mL", "Vial 10 mL", "Inhaler", "Tube"]
 
-// Reusable Premium Native Select Component
 function PremiumSelect({
      field,
      options,
@@ -68,7 +65,6 @@ function PremiumSelect({
                          <option key={opt} value={opt}>{opt}</option>
                     ))}
                </select>
-               {/* GUARANTEED ERROR MESSAGE DISPLAY */}
                {error && (
                     <p className="text-sm font-medium text-destructive mt-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
                          {error}
@@ -82,7 +78,6 @@ export default function RegisterMedicinePage() {
      const router = useRouter()
      const [isSubmitting, setIsSubmitting] = useState(false)
 
-     // 2. Initialize form with mode: "onSubmit" but we will manually trigger validation display
      const form = useForm<MedicineFormValues>({
           resolver: zodResolver(medicineFormSchema),
           mode: "onSubmit",
@@ -102,25 +97,21 @@ export default function RegisterMedicinePage() {
           },
      })
 
-     // 3. Handle submission
      async function onSubmit(data: MedicineFormValues) {
           setIsSubmitting(true)
 
-          // Simulate API delay
           await new Promise((resolve) => setTimeout(resolve, 800))
 
-          console.log("✅ Form submitted successfully with data:", data)
+          console.log("Form submitted successfully with data:", data)
 
           router.push("/medicines")
           router.refresh()
      }
 
-     // Helper to get errors easily
      const errors = form.formState.errors
 
      return (
           <div className="space-y-6 max-w-4xl mx-auto pb-10">
-               {/* Header */}
                <div className="flex items-center gap-4">
                     <Button variant="outline" size="icon" onClick={() => router.back()}>
                          <ArrowLeft className="h-4 w-4" />
@@ -131,7 +122,6 @@ export default function RegisterMedicinePage() {
                     </div>
                </div>
 
-               {/* Business Rule Alert */}
                <Alert className="bg-blue-50 border-blue-200">
                     <AlertCircle className="h-4 w-4 text-blue-600" />
                     <AlertDescription className="text-blue-900">
@@ -140,7 +130,6 @@ export default function RegisterMedicinePage() {
                     </AlertDescription>
                </Alert>
 
-               {/* Form Card */}
                <Card className="border-muted">
                     <CardHeader>
                          <CardTitle>Medicine information</CardTitle>
@@ -149,7 +138,6 @@ export default function RegisterMedicinePage() {
                     <CardContent>
                          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
 
-                              {/* Section 1: Medicine Information */}
                               <div className="space-y-4">
                                    <h3 className="text-sm font-semibold text-foreground border-b pb-2">Medicine information</h3>
 
@@ -230,7 +218,6 @@ export default function RegisterMedicinePage() {
                                    </div>
                               </div>
 
-                              {/* Section 2: Pricing and Stock Settings */}
                               <div className="space-y-4 pt-4 border-t">
                                    <h3 className="text-sm font-semibold text-foreground border-b pb-2">Pricing and stock settings</h3>
 
@@ -300,7 +287,6 @@ export default function RegisterMedicinePage() {
                                    </div>
                               </div>
 
-                              {/* Action buttons */}
                               <div className="flex items-center justify-end gap-4 pt-6 border-t">
                                    <Button
                                         type="button"
