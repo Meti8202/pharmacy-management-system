@@ -15,98 +15,7 @@ import {
      SelectValue,
 } from "@/components/ui/select"
 import { Plus, Search, Filter, Edit, Eye } from "lucide-react"
-
-
-const mockMedicines = [
-     {
-          id: "MED-001",
-          name: "Amoxicillin",
-          genericName: "Amoxicillin",
-          dosageForm: "Capsule",
-          strength: "500mg",
-          category: "Antibiotics",
-          manufacturer: "Ethiopian Pharma",
-          totalStock: 420,
-          status: "In stock",
-     },
-     {
-          id: "MED-002",
-          name: "Paracetamol",
-          genericName: "Acetaminophen",
-          dosageForm: "Tablet",
-          strength: "500mg",
-          category: "Analgesics",
-          manufacturer: "Addis Pharma",
-          totalStock: 1200,
-          status: "In stock",
-     },
-     {
-          id: "MED-003",
-          name: "Metformin",
-          genericName: "Metformin HCl",
-          dosageForm: "Tablet",
-          strength: "850mg",
-          category: "Antidiabetics",
-          manufacturer: "Global Meds",
-          totalStock: 0,
-          status: "Out of stock",
-     },
-     {
-          id: "MED-004",
-          name: "Omeprazole",
-          genericName: "Omeprazole",
-          dosageForm: "Capsule",
-          strength: "20mg",
-          category: "Antacids",
-          manufacturer: "PharmaCorp",
-          totalStock: 380,
-          status: "In stock",
-     },
-     {
-          id: "MED-005",
-          name: "Ibuprofen",
-          genericName: "Ibuprofen",
-          dosageForm: "Tablet",
-          strength: "400mg",
-          category: "Analgesics",
-          manufacturer: "MediEth",
-          totalStock: 650,
-          status: "In stock",
-     },
-     {
-          id: "MED-006",
-          name: "Cetirizine",
-          genericName: "Cetirizine HCl",
-          dosageForm: "Tablet",
-          strength: "10mg",
-          category: "Antihistamines",
-          manufacturer: "AllergyFree Ltd",
-          totalStock: 280,
-          status: "In stock",
-     },
-     {
-          id: "MED-007",
-          name: "Azithromycin",
-          genericName: "Azithromycin",
-          dosageForm: "Tablet",
-          strength: "250mg",
-          category: "Antibiotics",
-          manufacturer: "Ethiopian Pharma",
-          totalStock: 0,
-          status: "Out of stock",
-     },
-     {
-          id: "MED-008",
-          name: "Salbutamol",
-          genericName: "Salbutamol",
-          dosageForm: "Inhaler",
-          strength: "100mcg",
-          category: "Respiratory",
-          manufacturer: "BreathEasy",
-          totalStock: 45,
-          status: "Low stock",
-     },
-]
+import { medicines, batches } from "@/lib/mock-data"
 
 const categories = [
      "All categories",
@@ -120,21 +29,35 @@ const categories = [
 
 export default function MedicinesPage() {
      const router = useRouter()
-
      const [searchTerm, setSearchTerm] = useState("")
      const [categoryFilter, setCategoryFilter] = useState("All categories")
 
-     const filteredMedicines = mockMedicines.filter((med) => {
+     // Calculate stock for each medicine from batches
+     const medicinesWithStock = medicines.map(med => {
+          const medBatches = batches[med.id] || []
+          const activeBatches = medBatches.filter(b => b.status !== "expired")
+          const totalStock = activeBatches.reduce((sum, b) => sum + b.quantity, 0)
+
+          let status = "In stock"
+          if (totalStock === 0) status = "Out of stock"
+          else if (totalStock <= med.minimumStockLevel) status = "Low stock"
+
+          return {
+               ...med,
+               totalStock,
+               status,
+          }
+     })
+
+     const filteredMedicines = medicinesWithStock.filter((med) => {
           const matchesSearch =
-               med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+               med.brandName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                med.genericName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                med.id.toLowerCase().includes(searchTerm.toLowerCase())
           const matchesCategory =
                categoryFilter === "All categories" || med.category === categoryFilter
           return matchesSearch && matchesCategory
      })
-
-
 
      return (
           <div className="space-y-6">
@@ -148,7 +71,7 @@ export default function MedicinesPage() {
                               <div>
                                    <CardTitle>Medicines</CardTitle>
                                    <CardDescription>
-                                        {filteredMedicines.length} of {mockMedicines.length} medicines
+                                        {filteredMedicines.length} of {medicines.length} medicines
                                    </CardDescription>
                               </div>
                               <Button onClick={() => router.push("/medicines/register")}>
@@ -209,10 +132,10 @@ export default function MedicinesPage() {
                                              filteredMedicines.map((med) => (
                                                   <TableRow key={med.id}>
                                                        <TableCell className="font-mono text-xs">{med.id}</TableCell>
-                                                       <TableCell className="font-medium">{med.name}</TableCell>
+                                                       <TableCell className="font-medium">{med.brandName}</TableCell>
                                                        <TableCell className="text-muted-foreground">{med.genericName}</TableCell>
                                                        <TableCell>{med.dosageForm}</TableCell>
-                                                       <TableCell>{med.strength}</TableCell>
+                                                       <TableCell>{med.strength} {med.strengthUnit}</TableCell>
                                                        <TableCell>
                                                             <Badge variant="outline">{med.category}</Badge>
                                                        </TableCell>
@@ -223,8 +146,8 @@ export default function MedicinesPage() {
                                                                       med.status === "Out of stock"
                                                                            ? "destructive"
                                                                            : med.status === "Low stock"
-                                                                                ? "secondary"
-                                                                                : "default"
+                                                                                ? "warning"
+                                                                                : "success"
                                                                  }
                                                             >
                                                                  {med.status}

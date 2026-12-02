@@ -1,87 +1,66 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, use } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Edit, Package, AlertTriangle, Clock, CheckCircle2 } from "lucide-react"
+import { ArrowLeft, Edit, Package, AlertTriangle, CheckCircle2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { getMedicineById, getBatchesByMedicineId } from "@/lib/mock-data"
 
-const mockMedicine = {
-     id: "MED-001",
-     brandName: "Amoxil",
-     genericName: "Amoxicillin",
-     category: "Antibiotics",
-     dosageForm: "Capsule",
-     strength: "500",
-     strengthUnit: "mg",
-     packagingUnit: "Strip of 10",
-     manufacturer: "Ethiopian Pharma",
-     purchasePrice: 45.00,
-     sellingPrice: 65.00,
-     minimumStockLevel: 100,
-     barcode: "6291045600123",
-     description: "Broad-spectrum antibiotic for bacterial infections. Store below 25°C.",
-     createdAt: "2024-01-15",
-}
 
-const mockBatches = [
-     {
-          batchNumber: "AMX-2024-001",
-          expiryDate: "2026-06-15",
-          quantity: 180,
-          receivedDate: "2024-01-20",
-          supplier: "Ethiopian Pharma",
-          status: "active",
-     },
-     {
-          batchNumber: "AMX-2024-002",
-          expiryDate: "2026-09-30",
-          quantity: 240,
-          receivedDate: "2024-03-10",
-          supplier: "Ethiopian Pharma",
-          status: "active",
-     },
-     {
-          batchNumber: "AMX-2024-003",
-          expiryDate: "2026-12-20",
-          quantity: 0,
-          receivedDate: "2024-05-15",
-          supplier: "Global Meds",
-          status: "empty",
-     },
-     {
-          batchNumber: "AMX-2023-089",
-          expiryDate: "2025-11-30",
-          quantity: 45,
-          receivedDate: "2023-11-01",
-          supplier: "Ethiopian Pharma",
-          status: "expired",
-     },
-]
 
-function getDaysUntilExpiry(expiryDate: string): number {
-     const today = new Date()
-     const expiry = new Date(expiryDate)
-     const diffTime = expiry.getTime() - today.getTime()
-     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-     return diffDays
-}
 
-function getExpiryStatus(expiryDate: string): { label: string; variant: "success" | "warning" | "destructive" } {
-     const days = getDaysUntilExpiry(expiryDate)
-     if (days < 0) return { label: "Expired", variant: "destructive" }
-     if (days <= 60) return { label: `Expires in ${days} days`, variant: "warning" }
-     return { label: `${days} days left`, variant: "success" }
-}
-
-export default function MedicineDetailsPage({ params }: { params: { id: string } }) {
+export default function MedicineDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+     // 1. Unwrap the params Promise for Next.js 15
+     const resolvedParams = use(params)
      const router = useRouter()
-     const medicine = mockMedicine // will be fetched from API using params.id
-     const batches = mockBatches // will be fetched from API
+
+     // 2. Defer new Date() to the client to prevent prerendering errors
+     const [today, setToday] = useState<Date | null>(null)
+
+     useEffect(() => {
+          setToday(new Date())
+     }, [])
+
+     if (!today) {
+          return (
+               <div className="flex items-center justify-center min-h-[400px]">
+                    <p className="text-muted-foreground">Loading medicine details...</p>
+               </div>
+          )
+     }
+
+     const medicine = getMedicineById(resolvedParams.id)
+     const batches = getBatchesByMedicineId(resolvedParams.id)
+
+     if (!medicine) {
+          return (
+               <div className="flex items-center justify-center min-h-[400px]">
+                    <div className="text-center">
+                         <h2 className="text-2xl font-bold mb-2">Medicine not found</h2>
+                         <p className="text-muted-foreground mb-4">The medicine you're looking for doesn't exist.</p>
+                         <Button onClick={() => router.push("/medicines")}>Back to medicines</Button>
+                    </div>
+               </div>
+          )
+     }
+
+     function getDaysUntilExpiry(expiryDate: string): number {
+          const expiry = new Date(expiryDate)
+          const diffTime = expiry.getTime() - today.getTime()
+          return Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+     }
+
+     function getExpiryStatus(expiryDate: string): { label: string; variant: "success" | "warning" | "destructive" } {
+          const days = getDaysUntilExpiry(expiryDate)
+          if (days < 0) return { label: "Expired", variant: "destructive" }
+          if (days <= 60) return { label: `Expires in ${days} days`, variant: "warning" }
+          return { label: `${days} days left`, variant: "success" }
+     }
 
      const activeBatches = batches.filter(b => b.status !== "expired")
      const totalStock = activeBatches.reduce((sum, b) => sum + b.quantity, 0)
@@ -112,7 +91,7 @@ export default function MedicineDetailsPage({ params }: { params: { id: string }
                               <p className="text-muted-foreground">{medicine.genericName} • {medicine.category}</p>
                          </div>
                     </div>
-                    <Button onClick={() => router.push(`/medicines/${params.id}/edit`)}>
+                    <Button onClick={() => router.push(`/medicines/${resolvedParams.id}/edit`)}>
                          <Edit className="mr-2 h-4 w-4" />
                          Edit medicine
                     </Button>
@@ -183,55 +162,59 @@ export default function MedicineDetailsPage({ params }: { params: { id: string }
                                    </CardDescription>
                               </CardHeader>
                               <CardContent>
-                                   <Table>
-                                        <TableHeader>
-                                             <TableRow>
-                                                  <TableHead>Batch Number</TableHead>
-                                                  <TableHead>Expiry Date</TableHead>
-                                                  <TableHead>Status</TableHead>
-                                                  <TableHead className="text-right">Quantity</TableHead>
-                                                  <TableHead>Received Date</TableHead>
-                                                  <TableHead>Supplier</TableHead>
-                                             </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                             {sortedBatches.map((batch) => {
-                                                  const expiryStatus = getExpiryStatus(batch.expiryDate)
-                                                  const isExpired = batch.status === "expired"
+                                   {sortedBatches.length === 0 ? (
+                                        <p className="text-center py-8 text-muted-foreground">No batches found for this medicine.</p>
+                                   ) : (
+                                        <Table>
+                                             <TableHeader>
+                                                  <TableRow>
+                                                       <TableHead>Batch Number</TableHead>
+                                                       <TableHead>Expiry Date</TableHead>
+                                                       <TableHead>Status</TableHead>
+                                                       <TableHead className="text-right">Quantity</TableHead>
+                                                       <TableHead>Received Date</TableHead>
+                                                       <TableHead>Supplier</TableHead>
+                                                  </TableRow>
+                                             </TableHeader>
+                                             <TableBody>
+                                                  {sortedBatches.map((batch) => {
+                                                       const expiryStatus = getExpiryStatus(batch.expiryDate)
+                                                       const isExpired = batch.status === "expired"
 
-                                                  return (
-                                                       <TableRow key={batch.batchNumber} className={isExpired ? "opacity-60" : ""}>
-                                                            <TableCell className="font-mono text-sm font-medium">
-                                                                 {batch.batchNumber}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                 {new Date(batch.expiryDate).toLocaleDateString("en-US", {
-                                                                      year: "numeric",
-                                                                      month: "short",
-                                                                      day: "numeric",
-                                                                 })}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                 <Badge variant={expiryStatus.variant}>
-                                                                      {expiryStatus.label}
-                                                                 </Badge>
-                                                            </TableCell>
-                                                            <TableCell className="text-right font-medium">
-                                                                 {batch.quantity} {isExpired && <span className="text-xs text-muted-foreground">(blocked)</span>}
-                                                            </TableCell>
-                                                            <TableCell className="text-sm text-muted-foreground">
-                                                                 {new Date(batch.receivedDate).toLocaleDateString("en-US", {
-                                                                      year: "numeric",
-                                                                      month: "short",
-                                                                      day: "numeric",
-                                                                 })}
-                                                            </TableCell>
-                                                            <TableCell className="text-sm">{batch.supplier}</TableCell>
-                                                       </TableRow>
-                                                  )
-                                             })}
-                                        </TableBody>
-                                   </Table>
+                                                       return (
+                                                            <TableRow key={batch.batchNumber} className={isExpired ? "opacity-60" : ""}>
+                                                                 <TableCell className="font-mono text-sm font-medium">
+                                                                      {batch.batchNumber}
+                                                                 </TableCell>
+                                                                 <TableCell>
+                                                                      {new Date(batch.expiryDate).toLocaleDateString("en-US", {
+                                                                           year: "numeric",
+                                                                           month: "short",
+                                                                           day: "numeric",
+                                                                      })}
+                                                                 </TableCell>
+                                                                 <TableCell>
+                                                                      <Badge variant={expiryStatus.variant}>
+                                                                           {expiryStatus.label}
+                                                                      </Badge>
+                                                                 </TableCell>
+                                                                 <TableCell className="text-right font-medium">
+                                                                      {batch.quantity} {isExpired && <span className="text-xs text-muted-foreground">(blocked)</span>}
+                                                                 </TableCell>
+                                                                 <TableCell className="text-sm text-muted-foreground">
+                                                                      {new Date(batch.receivedDate).toLocaleDateString("en-US", {
+                                                                           year: "numeric",
+                                                                           month: "short",
+                                                                           day: "numeric",
+                                                                      })}
+                                                                 </TableCell>
+                                                                 <TableCell className="text-sm">{batch.supplier}</TableCell>
+                                                            </TableRow>
+                                                       )
+                                                  })}
+                                             </TableBody>
+                                        </Table>
+                                   )}
                               </CardContent>
                          </Card>
                     </TabsContent>
