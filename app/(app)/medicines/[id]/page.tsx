@@ -1,0 +1,321 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { ArrowLeft, Edit, Package, AlertTriangle, Clock, CheckCircle2 } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+
+const mockMedicine = {
+     id: "MED-001",
+     brandName: "Amoxil",
+     genericName: "Amoxicillin",
+     category: "Antibiotics",
+     dosageForm: "Capsule",
+     strength: "500",
+     strengthUnit: "mg",
+     packagingUnit: "Strip of 10",
+     manufacturer: "Ethiopian Pharma",
+     purchasePrice: 45.00,
+     sellingPrice: 65.00,
+     minimumStockLevel: 100,
+     barcode: "6291045600123",
+     description: "Broad-spectrum antibiotic for bacterial infections. Store below 25°C.",
+     createdAt: "2024-01-15",
+}
+
+const mockBatches = [
+     {
+          batchNumber: "AMX-2024-001",
+          expiryDate: "2026-06-15",
+          quantity: 180,
+          receivedDate: "2024-01-20",
+          supplier: "Ethiopian Pharma",
+          status: "active",
+     },
+     {
+          batchNumber: "AMX-2024-002",
+          expiryDate: "2026-09-30",
+          quantity: 240,
+          receivedDate: "2024-03-10",
+          supplier: "Ethiopian Pharma",
+          status: "active",
+     },
+     {
+          batchNumber: "AMX-2024-003",
+          expiryDate: "2026-12-20",
+          quantity: 0,
+          receivedDate: "2024-05-15",
+          supplier: "Global Meds",
+          status: "empty",
+     },
+     {
+          batchNumber: "AMX-2023-089",
+          expiryDate: "2025-11-30",
+          quantity: 45,
+          receivedDate: "2023-11-01",
+          supplier: "Ethiopian Pharma",
+          status: "expired",
+     },
+]
+
+function getDaysUntilExpiry(expiryDate: string): number {
+     const today = new Date()
+     const expiry = new Date(expiryDate)
+     const diffTime = expiry.getTime() - today.getTime()
+     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+     return diffDays
+}
+
+function getExpiryStatus(expiryDate: string): { label: string; variant: "success" | "warning" | "destructive" } {
+     const days = getDaysUntilExpiry(expiryDate)
+     if (days < 0) return { label: "Expired", variant: "destructive" }
+     if (days <= 60) return { label: `Expires in ${days} days`, variant: "warning" }
+     return { label: `${days} days left`, variant: "success" }
+}
+
+export default function MedicineDetailsPage({ params }: { params: { id: string } }) {
+     const router = useRouter()
+     const medicine = mockMedicine // will be fetched from API using params.id
+     const batches = mockBatches // will be fetched from API
+
+     const activeBatches = batches.filter(b => b.status !== "expired")
+     const totalStock = activeBatches.reduce((sum, b) => sum + b.quantity, 0)
+     const expiredBatches = batches.filter(b => b.status === "expired")
+     const expiredStock = expiredBatches.reduce((sum, b) => sum + b.quantity, 0)
+
+     const sortedBatches = [...batches].sort((a, b) => {
+          if (a.status === "expired" && b.status !== "expired") return 1
+          if (a.status !== "expired" && b.status === "expired") return -1
+          return new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime()
+     })
+
+     const stockStatus = totalStock === 0
+          ? { label: "Out of stock", variant: "destructive" as const }
+          : totalStock <= medicine.minimumStockLevel
+               ? { label: "Low stock", variant: "warning" as const }
+               : { label: "In stock", variant: "success" as const }
+
+     return (
+          <div className="space-y-6 max-w-6xl mx-auto">
+               <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                         <Button variant="outline" size="icon" onClick={() => router.back()}>
+                              <ArrowLeft className="h-4 w-4" />
+                         </Button>
+                         <div>
+                              <h1 className="text-3xl font-bold tracking-tight">{medicine.brandName} {medicine.strength}{medicine.strengthUnit}</h1>
+                              <p className="text-muted-foreground">{medicine.genericName} • {medicine.category}</p>
+                         </div>
+                    </div>
+                    <Button onClick={() => router.push(`/medicines/${params.id}/edit`)}>
+                         <Edit className="mr-2 h-4 w-4" />
+                         Edit medicine
+                    </Button>
+               </div>
+
+               <div className="grid gap-4 md:grid-cols-4">
+                    <Card>
+                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                              <CardTitle className="text-sm font-medium">Total Stock</CardTitle>
+                              <Package className="h-4 w-4 text-muted-foreground" />
+                         </CardHeader>
+                         <CardContent>
+                              <div className="text-2xl font-bold">{totalStock}</div>
+                              <p className="text-xs text-muted-foreground">units available</p>
+                         </CardContent>
+                    </Card>
+
+                    <Card>
+                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                              <CardTitle className="text-sm font-medium">Active Batches</CardTitle>
+                              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+                         </CardHeader>
+                         <CardContent>
+                              <div className="text-2xl font-bold">{activeBatches.length}</div>
+                              <p className="text-xs text-muted-foreground">sellable batches</p>
+                         </CardContent>
+                    </Card>
+
+                    <Card>
+                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                              <CardTitle className="text-sm font-medium">Expired Stock</CardTitle>
+                              <AlertTriangle className="h-4 w-4 text-destructive" />
+                         </CardHeader>
+                         <CardContent>
+                              <div className="text-2xl font-bold text-destructive">{expiredStock}</div>
+                              <p className="text-xs text-muted-foreground">blocked from sale</p>
+                         </CardContent>
+                    </Card>
+
+                    <Card>
+                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                              <CardTitle className="text-sm font-medium">Status</CardTitle>
+                         </CardHeader>
+                         <CardContent>
+                              <Badge variant={stockStatus.variant} className="text-sm">
+                                   {stockStatus.label}
+                              </Badge>
+                              <p className="text-xs text-muted-foreground mt-2">
+                                   Min: {medicine.minimumStockLevel} units
+                              </p>
+                         </CardContent>
+                    </Card>
+               </div>
+
+               <Tabs defaultValue="batches" className="space-y-4">
+                    <TabsList>
+                         <TabsTrigger value="batches">Batches & Expiry</TabsTrigger>
+                         <TabsTrigger value="details">Medicine Details</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="batches" className="space-y-4">
+                         <Card>
+                              <CardHeader>
+                                   <CardTitle>Batch Inventory</CardTitle>
+                                   <CardDescription>
+                                        Batches are sorted by expiry date (FEFO - First Expiry First Out).
+                                        Expired batches are blocked from sale.
+                                   </CardDescription>
+                              </CardHeader>
+                              <CardContent>
+                                   <Table>
+                                        <TableHeader>
+                                             <TableRow>
+                                                  <TableHead>Batch Number</TableHead>
+                                                  <TableHead>Expiry Date</TableHead>
+                                                  <TableHead>Status</TableHead>
+                                                  <TableHead className="text-right">Quantity</TableHead>
+                                                  <TableHead>Received Date</TableHead>
+                                                  <TableHead>Supplier</TableHead>
+                                             </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                             {sortedBatches.map((batch) => {
+                                                  const expiryStatus = getExpiryStatus(batch.expiryDate)
+                                                  const isExpired = batch.status === "expired"
+
+                                                  return (
+                                                       <TableRow key={batch.batchNumber} className={isExpired ? "opacity-60" : ""}>
+                                                            <TableCell className="font-mono text-sm font-medium">
+                                                                 {batch.batchNumber}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                 {new Date(batch.expiryDate).toLocaleDateString("en-US", {
+                                                                      year: "numeric",
+                                                                      month: "short",
+                                                                      day: "numeric",
+                                                                 })}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                 <Badge variant={expiryStatus.variant}>
+                                                                      {expiryStatus.label}
+                                                                 </Badge>
+                                                            </TableCell>
+                                                            <TableCell className="text-right font-medium">
+                                                                 {batch.quantity} {isExpired && <span className="text-xs text-muted-foreground">(blocked)</span>}
+                                                            </TableCell>
+                                                            <TableCell className="text-sm text-muted-foreground">
+                                                                 {new Date(batch.receivedDate).toLocaleDateString("en-US", {
+                                                                      year: "numeric",
+                                                                      month: "short",
+                                                                      day: "numeric",
+                                                                 })}
+                                                            </TableCell>
+                                                            <TableCell className="text-sm">{batch.supplier}</TableCell>
+                                                       </TableRow>
+                                                  )
+                                             })}
+                                        </TableBody>
+                                   </Table>
+                              </CardContent>
+                         </Card>
+                    </TabsContent>
+
+                    <TabsContent value="details" className="space-y-4">
+                         <Card>
+                              <CardHeader>
+                                   <CardTitle>Medicine Information</CardTitle>
+                                   <CardDescription>Master data for this medicine.</CardDescription>
+                              </CardHeader>
+                              <CardContent className="space-y-6">
+                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                             <p className="text-sm font-medium text-muted-foreground">Brand Name</p>
+                                             <p className="text-base font-semibold">{medicine.brandName}</p>
+                                        </div>
+                                        <div>
+                                             <p className="text-sm font-medium text-muted-foreground">Generic Name</p>
+                                             <p className="text-base">{medicine.genericName}</p>
+                                        </div>
+                                        <div>
+                                             <p className="text-sm font-medium text-muted-foreground">Category</p>
+                                             <p className="text-base">{medicine.category}</p>
+                                        </div>
+                                        <div>
+                                             <p className="text-sm font-medium text-muted-foreground">Dosage Form</p>
+                                             <p className="text-base">{medicine.dosageForm}</p>
+                                        </div>
+                                        <div>
+                                             <p className="text-sm font-medium text-muted-foreground">Strength</p>
+                                             <p className="text-base">{medicine.strength} {medicine.strengthUnit}</p>
+                                        </div>
+                                        <div>
+                                             <p className="text-sm font-medium text-muted-foreground">Packaging Unit</p>
+                                             <p className="text-base">{medicine.packagingUnit}</p>
+                                        </div>
+                                        <div>
+                                             <p className="text-sm font-medium text-muted-foreground">Manufacturer</p>
+                                             <p className="text-base">{medicine.manufacturer}</p>
+                                        </div>
+                                        <div>
+                                             <p className="text-sm font-medium text-muted-foreground">Barcode</p>
+                                             <p className="text-base font-mono">{medicine.barcode || "—"}</p>
+                                        </div>
+                                   </div>
+
+                                   <div className="border-t pt-4">
+                                        <h3 className="text-sm font-semibold mb-3">Pricing</h3>
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                             <div>
+                                                  <p className="text-sm font-medium text-muted-foreground">Purchase Price</p>
+                                                  <p className="text-base font-semibold">ETB {medicine.purchasePrice.toFixed(2)}</p>
+                                             </div>
+                                             <div>
+                                                  <p className="text-sm font-medium text-muted-foreground">Selling Price</p>
+                                                  <p className="text-base font-semibold">ETB {medicine.sellingPrice.toFixed(2)}</p>
+                                             </div>
+                                             <div>
+                                                  <p className="text-sm font-medium text-muted-foreground">Minimum Stock Level</p>
+                                                  <p className="text-base font-semibold">{medicine.minimumStockLevel} units</p>
+                                             </div>
+                                        </div>
+                                   </div>
+
+                                   {medicine.description && (
+                                        <div className="border-t pt-4">
+                                             <h3 className="text-sm font-semibold mb-2">Description</h3>
+                                             <p className="text-sm text-muted-foreground">{medicine.description}</p>
+                                        </div>
+                                   )}
+
+                                   <div className="border-t pt-4">
+                                        <p className="text-xs text-muted-foreground">
+                                             Registered on {new Date(medicine.createdAt).toLocaleDateString("en-US", {
+                                                  year: "numeric",
+                                                  month: "long",
+                                                  day: "numeric",
+                                             })}
+                                        </p>
+                                   </div>
+                              </CardContent>
+                         </Card>
+                    </TabsContent>
+               </Tabs>
+          </div>
+     )
+}
