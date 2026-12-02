@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
@@ -14,6 +15,7 @@ import {
      SelectValue,
 } from "@/components/ui/select"
 import { Plus, Search, Filter, Edit, Eye } from "lucide-react"
+
 
 const mockMedicines = [
      {
@@ -117,6 +119,8 @@ const categories = [
 ]
 
 export default function MedicinesPage() {
+     const router = useRouter()
+
      const [searchTerm, setSearchTerm] = useState("")
      const [categoryFilter, setCategoryFilter] = useState("All categories")
 
@@ -129,6 +133,8 @@ export default function MedicinesPage() {
                categoryFilter === "All categories" || med.category === categoryFilter
           return matchesSearch && matchesCategory
      })
+
+
 
      return (
           <div className="space-y-6">
@@ -145,7 +151,7 @@ export default function MedicinesPage() {
                                         {filteredMedicines.length} of {mockMedicines.length} medicines
                                    </CardDescription>
                               </div>
-                              <Button>
+                              <Button onClick={() => router.push("/medicines/register")}>
                                    <Plus className="mr-2 h-4 w-4" />
                                    Register medicine
                               </Button>
