@@ -97,6 +97,10 @@ export default function InventoryPage() {
      const [statusFilter, setStatusFilter] = useState("All statuses")
      const [adjustmentOpen, setAdjustmentOpen] = useState(false)
      const [selectedMedicine, setSelectedMedicine] = useState<string | null>(null)
+     const [selectedBatchNumber, setSelectedBatchNumber] = useState("")
+     const [adjustmentQuantity, setAdjustmentQuantity] = useState("")
+     const [adjustmentReason, setAdjustmentReason] = useState("")
+     const [adjustmentError, setAdjustmentError] = useState("")
 
      const [now, setNow] = useState<number>(0)
 
@@ -106,7 +110,7 @@ export default function InventoryPage() {
 
      if (now === 0) {
           return (
-               <div className="flex items-center justify-center min-h-[400px]">
+               <div className="flex items-center justify-center min-h-100">
                     <p className="text-muted-foreground">Loading inventory...</p>
                </div>
           )
@@ -138,8 +142,68 @@ export default function InventoryPage() {
      const totalStockValue = inventoryData.reduce((sum, i) => sum + i.stockValue, 0)
 
      function handleAdjust(medicineId: string) {
+          const medicineBatches = batches[medicineId] || []
+
           setSelectedMedicine(medicineId)
+          setSelectedBatchNumber(medicineBatches[0]?.batchNumber || "")
+          setAdjustmentQuantity("")
+          setAdjustmentReason("")
+          setAdjustmentError("")
           setAdjustmentOpen(true)
+     }
+
+
+     function handleSaveAdjustment() {
+          if (!selectedMedicine) {
+               setAdjustmentError("Please select a medicine.")
+               return
+          }
+
+          if (!selectedBatchNumber) {
+               setAdjustmentError("Please select a batch.")
+               return
+          }
+
+          const quantity = Number(adjustmentQuantity)
+
+          if (
+               adjustmentQuantity.trim() === "" ||
+               !Number.isSafeInteger(quantity) ||
+               quantity === 0
+          ) {
+               setAdjustmentError("Enter a valid non-zero whole number.")
+               return
+          }
+
+          if (!adjustmentReason.trim()) {
+               setAdjustmentError("Please provide a reason for this adjustment.")
+               return
+          }
+
+          const selectedBatch = (batches[selectedMedicine] || []).find(
+               (batch) => batch.batchNumber === selectedBatchNumber
+          )
+
+          if (!selectedBatch) {
+               setAdjustmentError("The selected batch could not be found.")
+               return
+          }
+
+          const updatedQuantity = selectedBatch.quantity + quantity
+
+          if (updatedQuantity < 0) {
+               setAdjustmentError("The adjustment cannot reduce stock below zero.")
+               return
+          }
+
+          selectedBatch.quantity = updatedQuantity
+
+          if (selectedBatch.status !== "expired") {
+               selectedBatch.status = updatedQuantity === 0 ? "empty" : "active"
+          }
+
+          setNow(Date.now())
+          setAdjustmentOpen(false)
      }
 
      function getStatusBadge(status: string) {
@@ -247,7 +311,7 @@ export default function InventoryPage() {
                                    />
                               </div>
                               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                                   <SelectTrigger className="w-full sm:w-[200px]">
+                                   <SelectTrigger className="w-full sm:w-50">
                                         <Filter className="mr-2 h-4 w-4" />
                                         <SelectValue placeholder="Category" />
                                    </SelectTrigger>
@@ -260,7 +324,7 @@ export default function InventoryPage() {
                                    </SelectContent>
                               </Select>
                               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                                   <SelectTrigger className="w-full sm:w-[200px]">
+                                   <SelectTrigger className="w-full sm:w-50">
                                         <SelectValue placeholder="Status" />
                                    </SelectTrigger>
                                    <SelectContent>
@@ -359,39 +423,88 @@ export default function InventoryPage() {
                          <DialogHeader>
                               <DialogTitle>Stock adjustment</DialogTitle>
                               <DialogDescription>
-                                   A reason is required. Every adjustment is logged with quantity, reason and user.
+                                   Adjust the quantity of a medicine batch. A reason is required.
                               </DialogDescription>
                          </DialogHeader>
+
                          <div className="space-y-4 py-4">
                               <div className="space-y-2">
                                    <Label>Medicine</Label>
                                    <Input
                                         value={
                                              selectedMedicine
-                                                  ? medicines.find((m) => m.id === selectedMedicine)?.brandName
+                                                  ? medicines.find((m) => m.id === selectedMedicine)?.brandName || ""
                                                   : ""
                                         }
                                         disabled
                                    />
                               </div>
+
                               <div className="space-y-2">
                                    <Label>Batch</Label>
-                                   <Input placeholder="Select batch" disabled />
+                                   <Select
+                                        value={selectedBatchNumber}
+                                        onValueChange={setSelectedBatchNumber}
+                                   >
+                                        <SelectTrigger>
+                                             <SelectValue placeholder="Select batch" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                             {(selectedMedicine
+                                                  ? batches[selectedMedicine] || []
+                                                  : []
+                                             ).map((batch) => (
+                                                  <SelectItem
+                                                       key={batch.batchNumber}
+                                                       value={batch.batchNumber}
+                                                  >
+                                                       {batch.batchNumber} ({batch.quantity} units)
+                                                  </SelectItem>
+                                             ))}
+                                        </SelectContent>
+                                   </Select>
                               </div>
+
                               <div className="space-y-2">
                                    <Label>Adjustment quantity</Label>
-                                   <Input type="number" placeholder="e.g., -5 or +10" />
+                                   <Input
+                                        type="number"
+                                        step="1"
+                                        placeholder="e.g., -5 or 10"
+                                        value={adjustmentQuantity}
+                                        onChange={(e) => setAdjustmentQuantity(e.target.value)}
+                                   />
+                                   <p className="text-xs text-muted-foreground">
+                                        Use a positive number to add stock and a negative number to remove stock.
+                                   </p>
                               </div>
+
                               <div className="space-y-2">
                                    <Label>Reason (required)</Label>
-                                   <Textarea placeholder="e.g., Damaged, Expired write-off, Found during audit" />
+                                   <Textarea
+                                        placeholder="e.g., Damaged, expired write-off, found during audit"
+                                        value={adjustmentReason}
+                                        onChange={(e) => setAdjustmentReason(e.target.value)}
+                                   />
                               </div>
+
+                              {adjustmentError && (
+                                   <p className="text-sm text-destructive">
+                                        {adjustmentError}
+                                   </p>
+                              )}
                          </div>
+
                          <div className="flex justify-end gap-2">
-                              <Button variant="outline" onClick={() => setAdjustmentOpen(false)}>
+                              <Button
+                                   variant="outline"
+                                   onClick={() => setAdjustmentOpen(false)}
+                              >
                                    Cancel
                               </Button>
-                              <Button onClick={() => setAdjustmentOpen(false)}>Save adjustment</Button>
+                              <Button onClick={handleSaveAdjustment}>
+                                   Save adjustment
+                              </Button>
                          </div>
                     </DialogContent>
                </Dialog>
