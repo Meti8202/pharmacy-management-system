@@ -310,7 +310,7 @@ export default function InventoryPage() {
                                         className="pl-9"
                                    />
                               </div>
-                              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                              <Select value={categoryFilter} onValueChange={(value) => setCategoryFilter(value ?? "All categories")}>
                                    <SelectTrigger className="w-full sm:w-50">
                                         <Filter className="mr-2 h-4 w-4" />
                                         <SelectValue placeholder="Category" />
@@ -323,7 +323,7 @@ export default function InventoryPage() {
                                         ))}
                                    </SelectContent>
                               </Select>
-                              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                              <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value ?? "All statuses")}>
                                    <SelectTrigger className="w-full sm:w-50">
                                         <SelectValue placeholder="Status" />
                                    </SelectTrigger>
@@ -444,7 +444,7 @@ export default function InventoryPage() {
                                    <Label>Batch</Label>
                                    <Select
                                         value={selectedBatchNumber}
-                                        onValueChange={setSelectedBatchNumber}
+                                        onValueChange={(value) => setSelectedBatchNumber(value ?? "")}
                                    >
                                         <SelectTrigger>
                                              <SelectValue placeholder="Select batch" />
