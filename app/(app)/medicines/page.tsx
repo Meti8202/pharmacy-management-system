@@ -1,21 +1,16 @@
+// app/(app)/medicines/page.tsx - Updated version
 "use client"
-
-import { useState } from "react"
+import { JSXElementConstructor, Key, ReactElement, ReactNode, ReactPortal, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-     Select,
-     SelectContent,
-     SelectItem,
-     SelectTrigger,
-     SelectValue,
-} from "@/components/ui/select"
-import { Plus, Search, Filter, Edit, Eye } from "lucide-react"
-import { medicines, batches } from "@/lib/mock-data"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Plus, Search, Filter, Edit, Eye, Loader2 } from "lucide-react"
+import { useMedicines } from "@/hooks/use-medicines"
+import { batches } from "@/lib/mock-data" // Temporary until API ready
 
 const categories = [
      "All categories",
@@ -32,16 +27,20 @@ export default function MedicinesPage() {
      const [searchTerm, setSearchTerm] = useState("")
      const [categoryFilter, setCategoryFilter] = useState("All categories")
 
-     // Calculate stock for each medicine from batches
-     const medicinesWithStock = medicines.map(med => {
+     // will switch to API when backend is ready
+     const { medicines: apiMedicines, isLoading } = useMedicines()
+
+     // use mock data until API is connected
+     const medicines = apiMedicines.length > 0 ? apiMedicines : require('@/lib/mock-data').medicines
+
+     // calculate stock for each medicine from batches
+     const medicinesWithStock = medicines.map((med: { id: string | number; minimumStockLevel: number }) => {
           const medBatches = batches[med.id] || []
           const activeBatches = medBatches.filter(b => b.status !== "expired")
           const totalStock = activeBatches.reduce((sum, b) => sum + b.quantity, 0)
-
           let status = "In stock"
           if (totalStock === 0) status = "Out of stock"
           else if (totalStock <= med.minimumStockLevel) status = "Low stock"
-
           return {
                ...med,
                totalStock,
@@ -49,7 +48,7 @@ export default function MedicinesPage() {
           }
      })
 
-     const filteredMedicines = medicinesWithStock.filter((med) => {
+     const filteredMedicines = medicinesWithStock.filter((med: { brandName: string; genericName: string; id: string; category: string }) => {
           const matchesSearch =
                med.brandName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                med.genericName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -58,6 +57,14 @@ export default function MedicinesPage() {
                categoryFilter === "All categories" || med.category === categoryFilter
           return matchesSearch && matchesCategory
      })
+
+     if (isLoading) {
+          return (
+               <div className="flex items-center justify-center min-h-100">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+               </div>
+          )
+     }
 
      return (
           <div className="space-y-6">
@@ -92,7 +99,7 @@ export default function MedicinesPage() {
                                    />
                               </div>
                               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                                   <SelectTrigger className="w-full sm:w-[200px]">
+                                   <SelectTrigger className="w-full sm:w-50">
                                         <Filter className="mr-2 h-4 w-4" />
                                         <SelectValue placeholder="Category" />
                                    </SelectTrigger>
@@ -129,7 +136,7 @@ export default function MedicinesPage() {
                                                   </TableCell>
                                              </TableRow>
                                         ) : (
-                                             filteredMedicines.map((med) => (
+                                             filteredMedicines.map((med: { id: boolean | Key | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; brandName: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; genericName: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; dosageForm: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; strength: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; strengthUnit: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; category: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; totalStock: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined; status: string | number | bigint | boolean | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | Promise<string | number | bigint | boolean | ReactPortal | ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined }) => (
                                                   <TableRow key={med.id}>
                                                        <TableCell className="font-mono text-xs">{med.id}</TableCell>
                                                        <TableCell className="font-medium">{med.brandName}</TableCell>
