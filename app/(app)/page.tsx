@@ -81,8 +81,8 @@ export default function DashboardPage() {
             <CardDescription>ETB thousands</CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
-            <Suspense fallback={<div className="h-[250px] w-full flex items-center justify-center text-muted-foreground">Loading...</div>}>
-              <ChartContainer config={{ sales: { label: "Sales", color: "var(--primary)" } }} className="h-[250px] w-full">
+            <Suspense fallback={<div className="h-62.5 w-full flex items-center justify-center text-muted-foreground">Loading...</div>}>
+              <ChartContainer config={{ sales: { label: "Sales", color: "var(--primary)" } }} className="h-62.5 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={salesData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />

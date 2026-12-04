@@ -1,4 +1,6 @@
 "use client"
+import { useSWRConfig } from "swr"
+import { medicines as mockMedicines, type Medicine } from "@/lib/mock-data"
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
@@ -22,6 +24,7 @@ const medicineFormSchema = z.object({
      strength: z.string().min(1, "Strength value is required."),
      strengthUnit: z.string().min(1, "Please select a strength unit."),
      packagingUnit: z.string().min(1, "Please select a packaging unit."),
+     manufacturer: z.string().min(2, "Manufacturer is required."),
      purchasePrice: z.coerce.number().min(0, "Purchase price cannot be negative."),
      sellingPrice: z.coerce.number().min(0, "Selling price cannot be negative."),
      minimumStockLevel: z.coerce.number().min(0, "Minimum stock level cannot be negative."),
@@ -29,7 +32,8 @@ const medicineFormSchema = z.object({
      notes: z.string().optional(),
 })
 
-type MedicineFormValues = z.infer<typeof medicineFormSchema>
+type MedicineFormInput = z.input<typeof medicineFormSchema>
+type MedicineFormValues = z.output<typeof medicineFormSchema>
 
 const categories = ["", "Antibiotics", "Analgesics", "Antidiabetics", "Antacids", "Antihistamines", "Respiratory", "Cardiovascular", "Vitamins", "Gastrointestinal"]
 const dosageForms = ["", "Tablet", "Capsule", "Syrup", "Injection", "Inhaler", "Cream", "Drops", "Ointment"]
@@ -77,8 +81,13 @@ function PremiumSelect({
 export default function RegisterMedicinePage() {
      const router = useRouter()
      const [isSubmitting, setIsSubmitting] = useState(false)
+     const { mutate } = useSWRConfig()
 
-     const form = useForm<MedicineFormValues>({
+     const form = useForm<
+          MedicineFormInput,
+          any,
+          MedicineFormValues
+     >({
           resolver: zodResolver(medicineFormSchema),
           mode: "onSubmit",
           defaultValues: {
@@ -89,6 +98,7 @@ export default function RegisterMedicinePage() {
                strength: "",
                strengthUnit: "",
                packagingUnit: "",
+               manufacturer: "",
                purchasePrice: 0,
                sellingPrice: 0,
                minimumStockLevel: 0,
@@ -98,16 +108,55 @@ export default function RegisterMedicinePage() {
      })
 
      async function onSubmit(data: MedicineFormValues) {
+          if (isSubmitting) return
+
           setIsSubmitting(true)
 
-          await new Promise((resolve) => setTimeout(resolve, 800))
+          try {
+               // generate the next medicine ID
+               const highestId = mockMedicines.reduce((highest, medicine) => {
+                    const number = Number(medicine.id.replace("MED-", ""))
+                    return Math.max(highest, number)
+               }, 0)
 
-          console.log("Form submitted successfully with data:", data)
+               const newId = `MED-${String(highestId + 1).padStart(3, "0")}`
 
-          router.push("/medicines")
-          router.refresh()
+               // create the medicine using the existing Medicine interface
+               const newMedicine: Medicine = {
+                    id: newId,
+                    brandName: data.brandName,
+                    genericName: data.genericName,
+                    category: data.category,
+                    dosageForm: data.dosageForm,
+                    strength: data.strength,
+                    strengthUnit: data.strengthUnit,
+                    packagingUnit: data.packagingUnit,
+                    manufacturer: data.manufacturer,
+                    purchasePrice: data.purchasePrice,
+                    sellingPrice: data.sellingPrice,
+                    minimumStockLevel: data.minimumStockLevel,
+                    barcode: data.barcode || undefined,
+                    description: data.notes || undefined,
+                    createdAt: new Date().toISOString().split("T")[0],
+               }
+
+               // add the medicine to the mock data
+               mockMedicines.push(newMedicine)
+
+               // ppdate the medicine list cache
+               await mutate(
+                    ["medicines", undefined],
+                    [...mockMedicines],
+                    { revalidate: false }
+               )
+
+               // to navigate to the new medicine's details
+               router.push(`/medicines/${newId}`)
+          } catch (error) {
+               console.error("Failed to register medicine:", error)
+               setIsSubmitting(false)
+          }
      }
-
      const errors = form.formState.errors
 
      return (
@@ -215,6 +264,22 @@ export default function RegisterMedicinePage() {
                                                   error={errors.packagingUnit?.message}
                                              />
                                         </div>
+                                   </div>
+
+                                   <div className="space-y-2">
+                                        <label className="text-sm font-medium leading-none">
+                                             Manufacturer *
+                                        </label>
+                                        <Input
+                                             placeholder="e.g., Ethiopian Pharma"
+                                             className={errors.manufacturer ? "border-destructive focus-visible:ring-destructive" : ""}
+                                             {...form.register("manufacturer")}
+                                        />
+                                        {errors.manufacturer && (
+                                             <p className="text-sm font-medium text-destructive">
+                                                  {errors.manufacturer.message}
+                                             </p>
+                                        )}
                                    </div>
                               </div>
 
