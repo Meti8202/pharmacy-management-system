@@ -174,7 +174,7 @@ function EditMedicineForm() {
      }, [medicine, form])
 
      async function onSubmit(data: MedicineFormValues) {
-          if (!medicine) return
+          if (!medicine || isSubmitting) return
 
           setIsSubmitting(true)
           setSubmitError("")
@@ -195,31 +195,38 @@ function EditMedicineForm() {
                     )
                }
 
+               // Update the in-memory mock data.
                mockMedicines[medicineIndex] = updatedMedicine
 
-               await mutate(
+               // Update the medicine details cache.
+               void mutate(
                     ["medicine", id],
                     updatedMedicine,
                     { revalidate: false }
-               )
+               ).catch((error) => {
+                    console.error("Could not update medicine cache:", error)
+               })
 
-               await mutate(
+               // Update the medicine list cache.
+               void mutate(
                     ["medicines", undefined],
                     (current: typeof mockMedicines | undefined) =>
                          current?.map((item) =>
                               item.id === id ? updatedMedicine : item
                          ),
                     { revalidate: false }
-               )
+               ).catch((error) => {
+                    console.error("Could not update medicine list cache:", error)
+               })
 
                router.push(`/medicines/${id}`)
-               router.refresh()
           } catch (error) {
                setSubmitError(
                     error instanceof Error
                          ? error.message
                          : "Something went wrong while updating the medicine."
                )
+          } finally {
                setIsSubmitting(false)
           }
      }
@@ -502,7 +509,6 @@ function EditMedicineForm() {
                                         type="button"
                                         variant="outline"
                                         onClick={() => router.back()}
-                                        disabled={isSubmitting}
                                    >
                                         Cancel
                                    </Button>
