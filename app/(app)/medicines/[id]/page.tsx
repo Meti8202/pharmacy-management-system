@@ -1,41 +1,41 @@
+// app/(app)/medicines/[id]/page.tsx
 "use client"
-
 import { useState, useEffect, use } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Edit, Package, AlertTriangle, CheckCircle2 } from "lucide-react"
-
+import { ArrowLeft, Edit, Package, AlertTriangle, CheckCircle2, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { getMedicineById, getBatchesByMedicineId } from "@/lib/mock-data"
-
-
-
+import { useMedicine } from "@/hooks/use-medicines"
+import { useBatchesByMedicine } from "@/hooks/use-batches"
+import { getBatchesByMedicineId } from "@/lib/mock-data"
 
 export default function MedicineDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-     // 1. Unwrap the params Promise for Next.js 15
      const resolvedParams = use(params)
      const router = useRouter()
 
-     // 2. Defer new Date() to the client to prevent prerendering errors
-     const [today, setToday] = useState<Date | null>(null)
+     // use hooks (to fallback to mock data if API is down)
+     const { medicine, isLoading: medLoading } = useMedicine(resolvedParams.id)
+     const { batches: apiBatches, isLoading: batchLoading } = useBatchesByMedicine(resolvedParams.id)
 
+     const batches = apiBatches && apiBatches.length > 0 ? apiBatches : getBatchesByMedicineId(resolvedParams.id)
+     const isLoading = medLoading || batchLoading
+
+     const [today, setToday] = useState<Date | null>(null)
      useEffect(() => {
           setToday(new Date())
      }, [])
 
-     if (!today) {
+     // proper loading state prevents prerendering blocks
+     if (isLoading || !today) {
           return (
                <div className="flex items-center justify-center min-h-[400px]">
-                    <p className="text-muted-foreground">Loading medicine details...</p>
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                </div>
           )
      }
-
-     const medicine = getMedicineById(resolvedParams.id)
-     const batches = getBatchesByMedicineId(resolvedParams.id)
 
      if (!medicine) {
           return (
@@ -108,7 +108,6 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                               <p className="text-xs text-muted-foreground">units available</p>
                          </CardContent>
                     </Card>
-
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                               <CardTitle className="text-sm font-medium">Active Batches</CardTitle>
@@ -119,7 +118,6 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                               <p className="text-xs text-muted-foreground">sellable batches</p>
                          </CardContent>
                     </Card>
-
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                               <CardTitle className="text-sm font-medium">Expired Stock</CardTitle>
@@ -130,7 +128,6 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                               <p className="text-xs text-muted-foreground">blocked from sale</p>
                          </CardContent>
                     </Card>
-
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                               <CardTitle className="text-sm font-medium">Status</CardTitle>
@@ -151,7 +148,6 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                          <TabsTrigger value="batches">Batches & Expiry</TabsTrigger>
                          <TabsTrigger value="details">Medicine Details</TabsTrigger>
                     </TabsList>
-
                     <TabsContent value="batches" className="space-y-4">
                          <Card>
                               <CardHeader>
@@ -180,33 +176,20 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                                                   {sortedBatches.map((batch) => {
                                                        const expiryStatus = getExpiryStatus(batch.expiryDate)
                                                        const isExpired = batch.status === "expired"
-
                                                        return (
                                                             <TableRow key={batch.batchNumber} className={isExpired ? "opacity-60" : ""}>
-                                                                 <TableCell className="font-mono text-sm font-medium">
-                                                                      {batch.batchNumber}
+                                                                 <TableCell className="font-mono text-sm font-medium">{batch.batchNumber}</TableCell>
+                                                                 <TableCell>
+                                                                      {new Date(batch.expiryDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
                                                                  </TableCell>
                                                                  <TableCell>
-                                                                      {new Date(batch.expiryDate).toLocaleDateString("en-US", {
-                                                                           year: "numeric",
-                                                                           month: "short",
-                                                                           day: "numeric",
-                                                                      })}
-                                                                 </TableCell>
-                                                                 <TableCell>
-                                                                      <Badge variant={expiryStatus.variant}>
-                                                                           {expiryStatus.label}
-                                                                      </Badge>
+                                                                      <Badge variant={expiryStatus.variant}>{expiryStatus.label}</Badge>
                                                                  </TableCell>
                                                                  <TableCell className="text-right font-medium">
                                                                       {batch.quantity} {isExpired && <span className="text-xs text-muted-foreground">(blocked)</span>}
                                                                  </TableCell>
                                                                  <TableCell className="text-sm text-muted-foreground">
-                                                                      {new Date(batch.receivedDate).toLocaleDateString("en-US", {
-                                                                           year: "numeric",
-                                                                           month: "short",
-                                                                           day: "numeric",
-                                                                      })}
+                                                                      {new Date(batch.receivedDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
                                                                  </TableCell>
                                                                  <TableCell className="text-sm">{batch.supplier}</TableCell>
                                                             </TableRow>
@@ -218,7 +201,6 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                               </CardContent>
                          </Card>
                     </TabsContent>
-
                     <TabsContent value="details" className="space-y-4">
                          <Card>
                               <CardHeader>
@@ -260,7 +242,6 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                                              <p className="text-base font-mono">{medicine.barcode || "—"}</p>
                                         </div>
                                    </div>
-
                                    <div className="border-t pt-4">
                                         <h3 className="text-sm font-semibold mb-3">Pricing</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -278,21 +259,15 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                                              </div>
                                         </div>
                                    </div>
-
                                    {medicine.description && (
                                         <div className="border-t pt-4">
                                              <h3 className="text-sm font-semibold mb-2">Description</h3>
                                              <p className="text-sm text-muted-foreground">{medicine.description}</p>
                                         </div>
                                    )}
-
                                    <div className="border-t pt-4">
                                         <p className="text-xs text-muted-foreground">
-                                             Registered on {new Date(medicine.createdAt).toLocaleDateString("en-US", {
-                                                  year: "numeric",
-                                                  month: "long",
-                                                  day: "numeric",
-                                             })}
+                                             Registered on {new Date(medicine.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
                                         </p>
                                    </div>
                               </CardContent>
