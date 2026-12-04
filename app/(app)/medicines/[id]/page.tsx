@@ -31,7 +31,7 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
      // proper loading state prevents prerendering blocks
      if (isLoading || !today) {
           return (
-               <div className="flex items-center justify-center min-h-[400px]">
+               <div className="flex items-center justify-center min-h-100">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                </div>
           )
@@ -39,7 +39,7 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
 
      if (!medicine) {
           return (
-               <div className="flex items-center justify-center min-h-[400px]">
+               <div className="flex items-center justify-center min-h-100">
                     <div className="text-center">
                          <h2 className="text-2xl font-bold mb-2">Medicine not found</h2>
                          <p className="text-muted-foreground mb-4">The medicine you're looking for doesn't exist.</p>
