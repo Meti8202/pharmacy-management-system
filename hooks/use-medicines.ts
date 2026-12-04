@@ -1,20 +1,53 @@
 "use client"
-import useSWR from 'swr'
-import { medicineAPI, type Medicine } from '@/lib/api'
-import { medicines as mockMedicines } from '@/lib/mock-data'
 
-export function useMedicines(params?: { category?: string; search?: string }) {
+import useSWR from "swr"
+import {
+     medicines as mockMedicines,
+     getMedicineById,
+     type Medicine,
+} from "@/lib/mock-data"
+
+interface MedicineParams {
+     category?: string
+     search?: string
+}
+
+// local data fetcher until backend is ready
+async function fetchMedicines(
+     params?: MedicineParams
+): Promise<Medicine[]> {
+     let result = [...mockMedicines]
+
+     if (params?.category && params.category !== "All categories") {
+          result = result.filter(
+               (medicine) => medicine.category === params.category
+          )
+     }
+
+     if (params?.search) {
+          const searchTerm = params.search.toLowerCase()
+
+          result = result.filter(
+               (medicine) =>
+                    medicine.brandName.toLowerCase().includes(searchTerm) ||
+                    medicine.genericName.toLowerCase().includes(searchTerm) ||
+                    medicine.id.toLowerCase().includes(searchTerm)
+          )
+     }
+
+     return result
+}
+
+async function fetchMedicine(
+     id: string
+): Promise<Medicine | undefined> {
+     return getMedicineById(id)
+}
+
+export function useMedicines(params?: MedicineParams) {
      const { data, error, isLoading, mutate } = useSWR<Medicine[]>(
-          ['medicines', params],
-          async () => {
-               try {
-                    return await medicineAPI.list(params)
-               } catch (err) {
-                    // fallback to mock data bc backend is not running yet
-                    console.warn("API fetch failed, falling back to mock data:", err)
-                    return mockMedicines
-               }
-          },
+          ["medicines", params],
+          () => fetchMedicines(params),
           {
                revalidateOnFocus: false,
                dedupingInterval: 10000,
@@ -22,7 +55,7 @@ export function useMedicines(params?: { category?: string; search?: string }) {
      )
 
      return {
-          medicines: data || mockMedicines,
+          medicines: data || [],
           isLoading,
           isError: error,
           mutate,
@@ -30,16 +63,9 @@ export function useMedicines(params?: { category?: string; search?: string }) {
 }
 
 export function useMedicine(id: string) {
-     const { data, error, isLoading } = useSWR<Medicine>(
-          id ? ['medicine', id] : null,
-          async () => {
-               try {
-                    return await medicineAPI.get(id)
-               } catch (err) {
-                    console.warn("API fetch failed, falling back to mock data:", err)
-                    return mockMedicines.find(m => m.id === id) || null
-               }
-          },
+     const { data, error, isLoading } = useSWR<Medicine | undefined>(
+          id ? ["medicine", id] : null,
+          () => fetchMedicine(id),
           {
                revalidateOnFocus: false,
           }
