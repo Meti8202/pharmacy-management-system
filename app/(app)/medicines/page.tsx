@@ -42,16 +42,6 @@ import { useMedicines } from "@/hooks/use-medicines"
 import { medicines as mockMedicines, batches } from "@/lib/mock-data"
 import { getAvailableStock } from "@/lib/inventory-utils"
 
-const categories = [
-     "All categories",
-     "Antibiotics",
-     "Analgesics",
-     "Antidiabetics",
-     "Antacids",
-     "Antihistamines",
-     "Respiratory",
-]
-
 export default function MedicinesPage() {
      const router = useRouter()
 
@@ -70,6 +60,13 @@ export default function MedicinesPage() {
      const medicines =
           apiMedicines.length > 0 ? apiMedicines : mockMedicines
 
+     // generate categories from the medicines currently available
+     const categories = [
+          "All categories",
+          ...Array.from(
+               new Set(medicines.map(medicine => medicine.category))
+          ).sort((a, b) => a.localeCompare(b)),
+     ]
 
      if (!today) {
           return (
@@ -84,7 +81,6 @@ export default function MedicinesPage() {
           const medBatches = batches[med.id] || []
 
           const totalStock = getAvailableStock(medBatches, today)
-
 
           let status = "In stock"
 
