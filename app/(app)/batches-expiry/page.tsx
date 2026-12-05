@@ -30,7 +30,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
-     CalendarClock,
      AlertTriangle,
      XCircle,
      CheckCircle2,
@@ -39,13 +38,18 @@ import {
      Pencil,
 } from "lucide-react"
 import { medicines, batches, type Batch } from "@/lib/mock-data"
+import {
+     getDaysUntilExpiry,
+     getEffectiveBatchStatus,
+     sortBatchesByFEFO,
+} from "@/lib/inventory-utils"
 
 type BatchStatus = "sellable" | "near-expiry" | "expired" | "empty"
 
 interface BatchRow extends Batch {
      medicineId: string
      medicineName: string
-     daysUntilExpiry: number
+     daysUntilExpiry: number | null
      displayStatus: BatchStatus
 }
 
@@ -67,37 +71,6 @@ const emptyForm: BatchForm = {
      supplier: "",
 }
 
-function getDaysUntilExpiry(expiryDate: string, today: Date): number {
-     const [year, month, day] = expiryDate.split("-").map(Number)
-     const expiry = Date.UTC(year, month - 1, day)
-
-     const todayUtc = Date.UTC(
-          today.getFullYear(),
-          today.getMonth(),
-          today.getDate()
-     )
-
-     return Math.ceil((expiry - todayUtc) / (1000 * 60 * 60 * 24))
-}
-
-function getBatchStatus(
-     daysUntilExpiry: number,
-     quantity: number,
-     storedStatus: Batch["status"]
-): BatchStatus {
-     if (quantity <= 0) return "empty"
-
-     if (daysUntilExpiry < 0 || storedStatus === "expired") {
-          return "expired"
-     }
-
-     if (daysUntilExpiry <= 60) {
-          return "near-expiry"
-     }
-
-     return "sellable"
-}
-
 export default function BatchesExpiryPage() {
      const router = useRouter()
 
@@ -110,7 +83,6 @@ export default function BatchesExpiryPage() {
           batchNumber: string
      } | null>(null)
      const [error, setError] = useState("")
-     const [refreshKey, setRefreshKey] = useState(0)
 
      useEffect(() => {
           setToday(new Date())
@@ -126,16 +98,22 @@ export default function BatchesExpiryPage() {
                          today
                     )
 
+                    const effectiveStatus = getEffectiveBatchStatus(
+                         batch,
+                         today
+                    )
+
+                    const displayStatus: BatchStatus =
+                         effectiveStatus === "active"
+                              ? "sellable"
+                              : effectiveStatus
+
                     return {
                          ...batch,
                          medicineId: medicine.id,
                          medicineName: `${medicine.brandName} ${medicine.strength}${medicine.strengthUnit}`,
                          daysUntilExpiry,
-                         displayStatus: getBatchStatus(
-                              daysUntilExpiry,
-                              batch.quantity,
-                              batch.status
-                         ),
+                         displayStatus,
                     }
                })
           })
@@ -215,7 +193,7 @@ export default function BatchesExpiryPage() {
                return
           }
 
-          if (new Date(expiryDate) <= new Date(receivedDate)) {
+          if (expiryDate <= receivedDate) {
                setError("Expiry date must be later than the received date.")
                return
           }
@@ -240,10 +218,16 @@ export default function BatchesExpiryPage() {
                return
           }
 
+          const saveDate = new Date()
           const daysUntilExpiry = getDaysUntilExpiry(
                expiryDate,
-               new Date()
+               saveDate
           )
+
+          if (daysUntilExpiry === null) {
+               setError("Please enter a valid expiry date.")
+               return
+          }
 
           const status: Batch["status"] =
                parsedQuantity === 0
@@ -292,7 +276,6 @@ export default function BatchesExpiryPage() {
           setEditingBatch(null)
           setError("")
           setToday(new Date())
-          setRefreshKey(previous => previous + 1)
      }
 
      if (!today) {
@@ -331,6 +314,21 @@ export default function BatchesExpiryPage() {
                month: "short",
                day: "numeric",
           })
+
+     const displayExpiryDate = (batch: BatchRow) =>
+          batch.daysUntilExpiry === null
+               ? "Invalid date"
+               : formatDate(batch.expiryDate)
+
+     const displayDaysLeft = (batch: BatchRow) => {
+          if (batch.daysUntilExpiry === null) {
+               return "Invalid date"
+          }
+
+          return batch.daysUntilExpiry < 0
+               ? `${Math.abs(batch.daysUntilExpiry)} days ago`
+               : `${batch.daysUntilExpiry} days`
+     }
 
      return (
           <div className="space-y-6">
@@ -421,11 +419,8 @@ export default function BatchesExpiryPage() {
                                                   </TableRow>
                                              </TableHeader>
                                              <TableBody>
-                                                  {[...allBatches]
-                                                       .sort((a, b) =>
-                                                            a.daysUntilExpiry - b.daysUntilExpiry
-                                                       )
-                                                       .map(batch => (
+                                                  {sortBatchesByFEFO(allBatches) as BatchRow[] &&
+                                                       (sortBatchesByFEFO(allBatches) as BatchRow[]).map(batch => (
                                                             <TableRow
                                                                  key={`${batch.medicineId}-${batch.batchNumber}`}
                                                                  className={batch.displayStatus === "expired" ? "opacity-60" : ""}
@@ -438,7 +433,7 @@ export default function BatchesExpiryPage() {
                                                                            <span className="text-xs text-muted-foreground"> (blocked)</span>
                                                                       )}
                                                                  </TableCell>
-                                                                 <TableCell>{formatDate(batch.expiryDate)}</TableCell>
+                                                                 <TableCell>{displayExpiryDate(batch)}</TableCell>
                                                                  <TableCell className="text-right">
                                                                       <Badge
                                                                            variant={
@@ -451,9 +446,7 @@ export default function BatchesExpiryPage() {
                                                                                                : "success"
                                                                            }
                                                                       >
-                                                                           {batch.daysUntilExpiry < 0
-                                                                                ? `${Math.abs(batch.daysUntilExpiry)} days ago`
-                                                                                : `${batch.daysUntilExpiry} days`}
+                                                                           {displayDaysLeft(batch)}
                                                                       </Badge>
                                                                  </TableCell>
                                                                  <TableCell>
@@ -516,22 +509,24 @@ export default function BatchesExpiryPage() {
                                                        </TableRow>
                                                   </TableHeader>
                                                   <TableBody>
-                                                       {[...nearExpiryBatches]
-                                                            .sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry)
-                                                            .map(batch => (
-                                                                 <TableRow key={`${batch.medicineId}-${batch.batchNumber}`}>
-                                                                      <TableCell className="font-medium">{batch.medicineName}</TableCell>
-                                                                      <TableCell className="font-mono text-sm">{batch.batchNumber}</TableCell>
-                                                                      <TableCell className="text-right font-medium">{batch.quantity}</TableCell>
-                                                                      <TableCell>{formatDate(batch.expiryDate)}</TableCell>
+                                                       {sortBatchesByFEFO(nearExpiryBatches).map(batch => {
+                                                            const row = batch as BatchRow
+
+                                                            return (
+                                                                 <TableRow key={`${row.medicineId}-${row.batchNumber}`}>
+                                                                      <TableCell className="font-medium">{row.medicineName}</TableCell>
+                                                                      <TableCell className="font-mono text-sm">{row.batchNumber}</TableCell>
+                                                                      <TableCell className="text-right font-medium">{row.quantity}</TableCell>
+                                                                      <TableCell>{displayExpiryDate(row)}</TableCell>
                                                                       <TableCell className="text-right">
-                                                                           <Badge variant="warning">{batch.daysUntilExpiry} days</Badge>
+                                                                           <Badge variant="warning">{displayDaysLeft(row)}</Badge>
                                                                       </TableCell>
                                                                       <TableCell className="text-right">
-                                                                           {renderBatchActions(batch)}
+                                                                           {renderBatchActions(row)}
                                                                       </TableCell>
                                                                  </TableRow>
-                                                            ))}
+                                                            )
+                                                       })}
                                                   </TableBody>
                                              </Table>
                                         </div>
@@ -577,10 +572,12 @@ export default function BatchesExpiryPage() {
                                                                  <TableCell className="text-right font-medium text-destructive">
                                                                       {batch.quantity} (blocked)
                                                                  </TableCell>
-                                                                 <TableCell>{formatDate(batch.expiryDate)}</TableCell>
+                                                                 <TableCell>{displayExpiryDate(batch)}</TableCell>
                                                                  <TableCell className="text-right">
                                                                       <Badge variant="destructive">
-                                                                           {Math.abs(batch.daysUntilExpiry)} days ago
+                                                                           {batch.daysUntilExpiry === null
+                                                                                ? "Unavailable"
+                                                                                : `${Math.abs(batch.daysUntilExpiry)} days ago`}
                                                                       </Badge>
                                                                  </TableCell>
                                                                  <TableCell className="text-right">
