@@ -121,7 +121,7 @@ const statusFilters = [
 export default function InventoryPage() {
      const router = useRouter()
 
-     // Subscribe to the same SWR cache updated by medicine registration.
+     // subscribe to the same SWR cache updated by medicine registration
      const { data: inventoryMedicines = medicines } = useSWR<Medicine[]>(
           ["medicines", undefined],
           () => medicines,
@@ -159,7 +159,7 @@ export default function InventoryPage() {
 
      const inventoryData = getInventoryData(today, inventoryMedicines)
 
-     // Generate categories from the medicines in the updated SWR cache.
+     // generate categories from the medicines in the updated SWR cache
      const categories = [
           "All categories",
           ...Array.from(
@@ -292,6 +292,81 @@ export default function InventoryPage() {
           setAdjustmentOpen(false)
      }
 
+     function handleExport() {
+          const headers = [
+               "Medicine ID",
+               "Brand Name",
+               "Generic Name",
+               "Strength",
+               "Dosage Form",
+               "Category",
+               "Total Stock",
+               "Minimum Stock",
+               "Batch Count",
+               "Nearest Expiry",
+               "Stock Value (ETB)",
+               "Status",
+          ]
+
+          const escapeCsv = (value: string | number | null) => {
+               let text = String(value ?? "")
+
+               // prevent spreadsheet formula execution from text values
+               if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) {
+                    text = `'${text}`
+               }
+
+               return `"${text.replace(/"/g, '""')}"`
+          }
+
+          const rows = filteredInventory.map((item) => [
+               item.id,
+               item.brandName,
+               item.genericName,
+               `${item.strength}${item.strengthUnit}`,
+               item.dosageForm,
+               item.category,
+               item.totalStock,
+               item.minimumStockLevel,
+               item.batchCount,
+               item.nearestExpiry || "None",
+               item.stockValue,
+               item.status === "in-stock"
+                    ? "In stock"
+                    : item.status === "low"
+                         ? "Low stock"
+                         : item.status === "out"
+                              ? "Out of stock"
+                              : "Expiry soon",
+          ])
+
+          const csvContent = [
+               headers.map(escapeCsv).join(","),
+               ...rows.map((row) =>
+                    row.map(escapeCsv).join(",")
+               ),
+          ].join("\r\n")
+
+          const blob = new Blob(
+               ["\uFEFF", csvContent],
+               { type: "text/csv;charset=utf-8;" }
+          )
+
+          const url = URL.createObjectURL(blob)
+          const link = document.createElement("a")
+
+          link.href = url
+          link.download = `pharmacy-inventory-${new Date()
+               .toISOString()
+               .slice(0, 10)}.csv`
+
+          document.body.appendChild(link)
+          link.click()
+          document.body.removeChild(link)
+
+          URL.revokeObjectURL(url)
+     }
+
      function getStatusBadge(status: string) {
           switch (status) {
                case "out":
@@ -403,7 +478,8 @@ export default function InventoryPage() {
                </div>
 
                <div className="flex gap-2">
-                    <Button variant="outline">
+
+                    <Button variant="outline" onClick={handleExport}>
                          <Download className="mr-2 h-4 w-4" />
                          Export
                     </Button>
