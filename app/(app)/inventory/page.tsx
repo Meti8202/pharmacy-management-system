@@ -2,8 +2,21 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import {
+     Card,
+     CardContent,
+     CardDescription,
+     CardHeader,
+     CardTitle,
+} from "@/components/ui/card"
+import {
+     Table,
+     TableBody,
+     TableCell,
+     TableHead,
+     TableHeader,
+     TableRow,
+} from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,28 +47,49 @@ import {
      AlertTriangle,
 } from "lucide-react"
 import { medicines, batches } from "@/lib/mock-data"
+import {
+     getAvailableBatches,
+     getAvailableStock,
+     getEffectiveBatchStatus,
+     sortBatchesByFEFO,
+} from "@/lib/inventory-utils"
 
-function getInventoryData(now: number) {
+function getInventoryData(today: Date) {
      return medicines.map((medicine) => {
           const medicineBatches = batches[medicine.id] || []
-          const activeBatches = medicineBatches.filter((b) => b.status !== "expired")
-          const totalStock = activeBatches.reduce((sum, b) => sum + b.quantity, 0)
-          const batchCount = activeBatches.length
 
-          const nearestExpiry = activeBatches.length > 0
-               ? activeBatches.reduce((nearest, batch) => {
-                    return new Date(batch.expiryDate) < new Date(nearest.expiryDate) ? batch : nearest
-               })
-               : null
+          // Only batches that are not expired or empty contribute to available stock.
+          const availableBatches = getAvailableBatches(
+               medicineBatches,
+               today
+          )
+
+          const totalStock = getAvailableStock(
+               medicineBatches,
+               today
+          )
+
+          const batchCount = availableBatches.length
+
+          // Find the earliest expiry among batches that still have available stock.
+          const sortedAvailableBatches = sortBatchesByFEFO(
+               availableBatches
+          )
+
+          const nearestExpiry = sortedAvailableBatches[0] || null
 
           const stockValue = totalStock * medicine.purchasePrice
 
           let status: "out" | "low" | "expiry-soon" | "in-stock"
+
           if (totalStock === 0) {
                status = "out"
           } else if (totalStock <= medicine.minimumStockLevel) {
                status = "low"
-          } else if (nearestExpiry && new Date(nearestExpiry.expiryDate).getTime() - now < 60 * 24 * 60 * 60 * 1000) {
+          } else if (
+               nearestExpiry &&
+               getEffectiveBatchStatus(nearestExpiry, today) === "near-expiry"
+          ) {
                status = "expiry-soon"
           } else {
                status = "in-stock"
@@ -92,9 +126,11 @@ const statusFilters = [
 
 export default function InventoryPage() {
      const router = useRouter()
+
      const [searchTerm, setSearchTerm] = useState("")
      const [categoryFilter, setCategoryFilter] = useState("All categories")
      const [statusFilter, setStatusFilter] = useState("All statuses")
+
      const [adjustmentOpen, setAdjustmentOpen] = useState(false)
      const [selectedMedicine, setSelectedMedicine] = useState<string | null>(null)
      const [selectedBatchNumber, setSelectedBatchNumber] = useState("")
@@ -102,56 +138,82 @@ export default function InventoryPage() {
      const [adjustmentReason, setAdjustmentReason] = useState("")
      const [adjustmentError, setAdjustmentError] = useState("")
 
-     const [now, setNow] = useState<number>(0)
+     const [today, setToday] = useState<Date | null>(null)
 
      useEffect(() => {
-          setNow(Date.now())
+          setToday(new Date())
      }, [])
 
-     if (now === 0) {
+     if (!today) {
           return (
                <div className="flex items-center justify-center min-h-100">
-                    <p className="text-muted-foreground">Loading inventory...</p>
+                    <p className="text-muted-foreground">
+                         Loading inventory...
+                    </p>
                </div>
           )
      }
 
-     const inventoryData = getInventoryData(now)
+     const inventoryData = getInventoryData(today)
 
      const filteredInventory = inventoryData.filter((item) => {
           const matchesSearch =
                item.brandName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                item.genericName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                item.id.toLowerCase().includes(searchTerm.toLowerCase())
+
           const matchesCategory =
-               categoryFilter === "All categories" || item.category === categoryFilter
+               categoryFilter === "All categories" ||
+               item.category === categoryFilter
 
           let matchesStatus = true
-          if (statusFilter === "In stock") matchesStatus = item.status === "in-stock"
-          else if (statusFilter === "Low stock") matchesStatus = item.status === "low"
-          else if (statusFilter === "Out of stock") matchesStatus = item.status === "out"
-          else if (statusFilter === "Expiry soon") matchesStatus = item.status === "expiry-soon"
+
+          if (statusFilter === "In stock") {
+               matchesStatus = item.status === "in-stock"
+          } else if (statusFilter === "Low stock") {
+               matchesStatus = item.status === "low"
+          } else if (statusFilter === "Out of stock") {
+               matchesStatus = item.status === "out"
+          } else if (statusFilter === "Expiry soon") {
+               matchesStatus = item.status === "expiry-soon"
+          }
 
           return matchesSearch && matchesCategory && matchesStatus
      })
 
      const totalMedicines = inventoryData.length
-     const inStockCount = inventoryData.filter((i) => i.status === "in-stock" || i.status === "expiry-soon").length
-     const lowStockCount = inventoryData.filter((i) => i.status === "low").length
-     const outOfStockCount = inventoryData.filter((i) => i.status === "out").length
-     const totalStockValue = inventoryData.reduce((sum, i) => sum + i.stockValue, 0)
+
+     const inStockCount = inventoryData.filter(
+          (item) =>
+               item.status === "in-stock" ||
+               item.status === "expiry-soon"
+     ).length
+
+     const lowStockCount = inventoryData.filter(
+          (item) => item.status === "low"
+     ).length
+
+     const outOfStockCount = inventoryData.filter(
+          (item) => item.status === "out"
+     ).length
+
+     const totalStockValue = inventoryData.reduce(
+          (sum, item) => sum + item.stockValue,
+          0
+     )
 
      function handleAdjust(medicineId: string) {
           const medicineBatches = batches[medicineId] || []
 
           setSelectedMedicine(medicineId)
-          setSelectedBatchNumber(medicineBatches[0]?.batchNumber || "")
+          setSelectedBatchNumber(
+               medicineBatches[0]?.batchNumber || ""
+          )
           setAdjustmentQuantity("")
           setAdjustmentReason("")
           setAdjustmentError("")
           setAdjustmentOpen(true)
      }
-
 
      function handleSaveAdjustment() {
           if (!selectedMedicine) {
@@ -171,51 +233,82 @@ export default function InventoryPage() {
                !Number.isSafeInteger(quantity) ||
                quantity === 0
           ) {
-               setAdjustmentError("Enter a valid non-zero whole number.")
+               setAdjustmentError(
+                    "Enter a valid non-zero whole number."
+               )
                return
           }
 
           if (!adjustmentReason.trim()) {
-               setAdjustmentError("Please provide a reason for this adjustment.")
+               setAdjustmentError(
+                    "Please provide a reason for this adjustment."
+               )
                return
           }
 
-          const selectedBatch = (batches[selectedMedicine] || []).find(
+          const selectedBatch = (
+               batches[selectedMedicine] || []
+          ).find(
                (batch) => batch.batchNumber === selectedBatchNumber
           )
 
           if (!selectedBatch) {
-               setAdjustmentError("The selected batch could not be found.")
+               setAdjustmentError(
+                    "The selected batch could not be found."
+               )
                return
           }
 
           const updatedQuantity = selectedBatch.quantity + quantity
 
           if (updatedQuantity < 0) {
-               setAdjustmentError("The adjustment cannot reduce stock below zero.")
+               setAdjustmentError(
+                    "The adjustment cannot reduce stock below zero."
+               )
                return
           }
 
           selectedBatch.quantity = updatedQuantity
 
           if (selectedBatch.status !== "expired") {
-               selectedBatch.status = updatedQuantity === 0 ? "empty" : "active"
+               selectedBatch.status =
+                    updatedQuantity === 0 ? "empty" : "active"
           }
 
-          setNow(Date.now())
+          // Refresh the inventory calculations after the adjustment.
+          setToday(new Date())
           setAdjustmentOpen(false)
      }
 
      function getStatusBadge(status: string) {
           switch (status) {
                case "out":
-                    return <Badge variant="destructive">Out of stock</Badge>
+                    return (
+                         <Badge variant="destructive">
+                              Out of stock
+                         </Badge>
+                    )
+
                case "low":
-                    return <Badge variant="warning">Low stock</Badge>
+                    return (
+                         <Badge variant="warning">
+                              Low stock
+                         </Badge>
+                    )
+
                case "expiry-soon":
-                    return <Badge variant="warning">Expiry soon</Badge>
+                    return (
+                         <Badge variant="warning">
+                              Expiry soon
+                         </Badge>
+                    )
+
                default:
-                    return <Badge variant="success">In stock</Badge>
+                    return (
+                         <Badge variant="success">
+                              In stock
+                         </Badge>
+                    )
           }
      }
 
@@ -228,51 +321,71 @@ export default function InventoryPage() {
                <div className="grid gap-4 grid-cols-2 md:grid-cols-5">
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                              <CardTitle className="text-sm font-medium">All medicines</CardTitle>
+                              <CardTitle className="text-sm font-medium">
+                                   All medicines
+                              </CardTitle>
                               <Package className="h-4 w-4 text-muted-foreground" />
                          </CardHeader>
                          <CardContent>
-                              <div className="text-2xl font-bold">{totalMedicines}</div>
+                              <div className="text-2xl font-bold">
+                                   {totalMedicines}
+                              </div>
                          </CardContent>
                     </Card>
 
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                              <CardTitle className="text-sm font-medium">In stock</CardTitle>
+                              <CardTitle className="text-sm font-medium">
+                                   In stock
+                              </CardTitle>
                               <Package className="h-4 w-4 text-success" />
                          </CardHeader>
                          <CardContent>
-                              <div className="text-2xl font-bold text-success">{inStockCount}</div>
+                              <div className="text-2xl font-bold text-success">
+                                   {inStockCount}
+                              </div>
                          </CardContent>
                     </Card>
 
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                              <CardTitle className="text-sm font-medium">Low stock</CardTitle>
+                              <CardTitle className="text-sm font-medium">
+                                   Low stock
+                              </CardTitle>
                               <AlertTriangle className="h-4 w-4 text-warning" />
                          </CardHeader>
                          <CardContent>
-                              <div className="text-2xl font-bold text-warning">{lowStockCount}</div>
+                              <div className="text-2xl font-bold text-warning">
+                                   {lowStockCount}
+                              </div>
                          </CardContent>
                     </Card>
 
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                              <CardTitle className="text-sm font-medium">Out of stock</CardTitle>
+                              <CardTitle className="text-sm font-medium">
+                                   Out of stock
+                              </CardTitle>
                               <AlertTriangle className="h-4 w-4 text-destructive" />
                          </CardHeader>
                          <CardContent>
-                              <div className="text-2xl font-bold text-destructive">{outOfStockCount}</div>
+                              <div className="text-2xl font-bold text-destructive">
+                                   {outOfStockCount}
+                              </div>
                          </CardContent>
                     </Card>
 
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                              <CardTitle className="text-sm font-medium">Stock value (cost)</CardTitle>
+                              <CardTitle className="text-sm font-medium">
+                                   Stock value (cost)
+                              </CardTitle>
                               <Package className="h-4 w-4 text-muted-foreground" />
                          </CardHeader>
                          <CardContent>
-                              <div className="text-2xl font-bold">ETB {(totalStockValue / 1000000).toFixed(1)}M</div>
+                              <div className="text-2xl font-bold">
+                                   ETB {(totalStockValue / 1000000).toFixed(1)}M
+                              </div>
                          </CardContent>
                     </Card>
                </div>
@@ -282,6 +395,7 @@ export default function InventoryPage() {
                          <Download className="mr-2 h-4 w-4" />
                          Export
                     </Button>
+
                     <Button onClick={() => router.push("/receiving")}>
                          <Truck className="mr-2 h-4 w-4" />
                          Receive stock
@@ -299,10 +413,12 @@ export default function InventoryPage() {
                               </div>
                          </div>
                     </CardHeader>
+
                     <CardContent>
                          <div className="flex flex-col sm:flex-row gap-4 mb-6">
                               <div className="relative flex-1">
                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+
                                    <Input
                                         placeholder="Search medicine..."
                                         value={searchTerm}
@@ -310,26 +426,46 @@ export default function InventoryPage() {
                                         className="pl-9"
                                    />
                               </div>
-                              <Select value={categoryFilter} onValueChange={(value) => setCategoryFilter(value ?? "All categories")}>
+
+                              <Select
+                                   value={categoryFilter}
+                                   onValueChange={(value) =>
+                                        setCategoryFilter(value ?? "All categories")
+                                   }
+                              >
                                    <SelectTrigger className="w-full sm:w-50">
                                         <Filter className="mr-2 h-4 w-4" />
                                         <SelectValue placeholder="Category" />
                                    </SelectTrigger>
+
                                    <SelectContent>
-                                        {categories.map((cat) => (
-                                             <SelectItem key={cat} value={cat}>
-                                                  {cat}
+                                        {categories.map((category) => (
+                                             <SelectItem
+                                                  key={category}
+                                                  value={category}
+                                             >
+                                                  {category}
                                              </SelectItem>
                                         ))}
                                    </SelectContent>
                               </Select>
-                              <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value ?? "All statuses")}>
+
+                              <Select
+                                   value={statusFilter}
+                                   onValueChange={(value) =>
+                                        setStatusFilter(value ?? "All statuses")
+                                   }
+                              >
                                    <SelectTrigger className="w-full sm:w-50">
                                         <SelectValue placeholder="Status" />
                                    </SelectTrigger>
+
                                    <SelectContent>
                                         {statusFilters.map((status) => (
-                                             <SelectItem key={status} value={status}>
+                                             <SelectItem
+                                                  key={status}
+                                                  value={status}
+                                             >
                                                   {status}
                                              </SelectItem>
                                         ))}
@@ -337,26 +473,47 @@ export default function InventoryPage() {
                               </Select>
                          </div>
 
-                         {/* Table */}
                          <div className="rounded-md border">
                               <Table>
                                    <TableHeader>
                                         <TableRow className="bg-muted/50">
-                                             <TableHead className="font-semibold">Medicine</TableHead>
-                                             <TableHead className="font-semibold">Category</TableHead>
-                                             <TableHead className="font-semibold text-right">Total Stock</TableHead>
-                                             <TableHead className="font-semibold text-right">Minimum</TableHead>
-                                             <TableHead className="font-semibold text-right">Batches</TableHead>
-                                             <TableHead className="font-semibold">Nearest Expiry</TableHead>
-                                             <TableHead className="font-semibold text-right">Stock Value</TableHead>
-                                             <TableHead className="font-semibold text-center">Status</TableHead>
-                                             <TableHead className="font-semibold text-right">Actions</TableHead>
+                                             <TableHead className="font-semibold">
+                                                  Medicine
+                                             </TableHead>
+                                             <TableHead className="font-semibold">
+                                                  Category
+                                             </TableHead>
+                                             <TableHead className="font-semibold text-right">
+                                                  Total Stock
+                                             </TableHead>
+                                             <TableHead className="font-semibold text-right">
+                                                  Minimum
+                                             </TableHead>
+                                             <TableHead className="font-semibold text-right">
+                                                  Batches
+                                             </TableHead>
+                                             <TableHead className="font-semibold">
+                                                  Nearest Expiry
+                                             </TableHead>
+                                             <TableHead className="font-semibold text-right">
+                                                  Stock Value
+                                             </TableHead>
+                                             <TableHead className="font-semibold text-center">
+                                                  Status
+                                             </TableHead>
+                                             <TableHead className="font-semibold text-right">
+                                                  Actions
+                                             </TableHead>
                                         </TableRow>
                                    </TableHeader>
+
                                    <TableBody>
                                         {filteredInventory.length === 0 ? (
                                              <TableRow>
-                                                  <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                                                  <TableCell
+                                                       colSpan={9}
+                                                       className="text-center py-8 text-muted-foreground"
+                                                  >
                                                        No medicines found matching your criteria.
                                                   </TableCell>
                                              </TableRow>
@@ -374,37 +531,68 @@ export default function InventoryPage() {
                                                                  </div>
                                                             </div>
                                                        </TableCell>
+
                                                        <TableCell>
-                                                            <Badge variant="outline">{item.category}</Badge>
+                                                            <Badge variant="outline">
+                                                                 {item.category}
+                                                            </Badge>
                                                        </TableCell>
-                                                       <TableCell className="text-right font-medium">{item.totalStock}</TableCell>
-                                                       <TableCell className="text-right text-muted-foreground">{item.minimumStockLevel}</TableCell>
-                                                       <TableCell className="text-right">{item.batchCount}</TableCell>
+
+                                                       <TableCell className="text-right font-medium">
+                                                            {item.totalStock}
+                                                       </TableCell>
+
+                                                       <TableCell className="text-right text-muted-foreground">
+                                                            {item.minimumStockLevel}
+                                                       </TableCell>
+
+                                                       <TableCell className="text-right">
+                                                            {item.batchCount}
+                                                       </TableCell>
+
                                                        <TableCell>
                                                             {item.nearestExpiry ? (
-                                                                 new Date(item.nearestExpiry).toLocaleDateString("en-US", {
+                                                                 new Date(
+                                                                      `${item.nearestExpiry}T00:00:00`
+                                                                 ).toLocaleDateString("en-US", {
                                                                       year: "numeric",
                                                                       month: "short",
                                                                       day: "numeric",
                                                                  })
                                                             ) : (
-                                                                 <span className="text-muted-foreground">None</span>
+                                                                 <span className="text-muted-foreground">
+                                                                      None
+                                                                 </span>
                                                             )}
                                                        </TableCell>
+
                                                        <TableCell className="text-right font-medium">
                                                             ETB {item.stockValue.toLocaleString()}
                                                        </TableCell>
-                                                       <TableCell className="text-center">{getStatusBadge(item.status)}</TableCell>
+
+                                                       <TableCell className="text-center">
+                                                            {getStatusBadge(item.status)}
+                                                       </TableCell>
+
                                                        <TableCell className="text-right">
                                                             <div className="flex justify-end gap-2">
                                                                  <Button
                                                                       variant="ghost"
                                                                       size="sm"
-                                                                      onClick={() => router.push(`/medicines/${item.id}`)}
+                                                                      onClick={() =>
+                                                                           router.push(`/medicines/${item.id}`)
+                                                                      }
                                                                  >
                                                                       <Eye className="h-4 w-4" />
                                                                  </Button>
-                                                                 <Button variant="ghost" size="sm" onClick={() => handleAdjust(item.id)}>
+
+                                                                 <Button
+                                                                      variant="ghost"
+                                                                      size="sm"
+                                                                      onClick={() =>
+                                                                           handleAdjust(item.id)
+                                                                      }
+                                                                 >
                                                                       <Edit className="h-4 w-4" />
                                                                  </Button>
                                                             </div>
@@ -418,7 +606,10 @@ export default function InventoryPage() {
                     </CardContent>
                </Card>
 
-               <Dialog open={adjustmentOpen} onOpenChange={setAdjustmentOpen}>
+               <Dialog
+                    open={adjustmentOpen}
+                    onOpenChange={setAdjustmentOpen}
+               >
                     <DialogContent className="sm:max-w-md bg-background">
                          <DialogHeader>
                               <DialogTitle>Stock adjustment</DialogTitle>
@@ -433,7 +624,10 @@ export default function InventoryPage() {
                                    <Input
                                         value={
                                              selectedMedicine
-                                                  ? medicines.find((m) => m.id === selectedMedicine)?.brandName || ""
+                                                  ? medicines.find(
+                                                       (medicine) =>
+                                                            medicine.id === selectedMedicine
+                                                  )?.brandName || ""
                                                   : ""
                                         }
                                         disabled
@@ -446,18 +640,17 @@ export default function InventoryPage() {
                                         value={selectedBatchNumber}
                                         onValueChange={(value) => setSelectedBatchNumber(value ?? "")}
                                    >
-                                        <SelectTrigger>
+                                        <SelectTrigger className="w-full">
                                              <SelectValue placeholder="Select batch" />
                                         </SelectTrigger>
-                                        <SelectContent>
-                                             {(selectedMedicine
-                                                  ? batches[selectedMedicine] || []
-                                                  : []
-                                             ).map((batch) => (
-                                                  <SelectItem
-                                                       key={batch.batchNumber}
-                                                       value={batch.batchNumber}
-                                                  >
+
+                                        <SelectContent
+                                             side="bottom"
+                                             align="start"
+                                             className="max-h-48 overflow-y-auto"
+                                        >
+                                             {(selectedMedicine ? batches[selectedMedicine] || [] : []).map((batch) => (
+                                                  <SelectItem key={batch.batchNumber} value={batch.batchNumber}>
                                                        {batch.batchNumber} ({batch.quantity} units)
                                                   </SelectItem>
                                              ))}
@@ -472,7 +665,9 @@ export default function InventoryPage() {
                                         step="1"
                                         placeholder="e.g., -5 or 10"
                                         value={adjustmentQuantity}
-                                        onChange={(e) => setAdjustmentQuantity(e.target.value)}
+                                        onChange={(e) =>
+                                             setAdjustmentQuantity(e.target.value)
+                                        }
                                    />
                                    <p className="text-xs text-muted-foreground">
                                         Use a positive number to add stock and a negative number to remove stock.
@@ -484,7 +679,9 @@ export default function InventoryPage() {
                                    <Textarea
                                         placeholder="e.g., Damaged, expired write-off, found during audit"
                                         value={adjustmentReason}
-                                        onChange={(e) => setAdjustmentReason(e.target.value)}
+                                        onChange={(e) =>
+                                             setAdjustmentReason(e.target.value)
+                                        }
                                    />
                               </div>
 
@@ -502,6 +699,7 @@ export default function InventoryPage() {
                               >
                                    Cancel
                               </Button>
+
                               <Button onClick={handleSaveAdjustment}>
                                    Save adjustment
                               </Button>
