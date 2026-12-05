@@ -150,6 +150,8 @@ function MedicineDetailsContent() {
           ),
      ]
 
+     const nearestExpiryBatch = sortBatchesByFEFO(activeBatches)[0]
+
      const stockStatus =
           totalStock === 0
                ? {
@@ -161,10 +163,16 @@ function MedicineDetailsContent() {
                          label: "Low stock",
                          variant: "warning" as const,
                     }
-                    : {
-                         label: "In stock",
-                         variant: "success" as const,
-                    }
+                    : nearestExpiryBatch &&
+                         getEffectiveBatchStatus(nearestExpiryBatch, today) === "near-expiry"
+                         ? {
+                              label: "Expiry soon",
+                              variant: "warning" as const,
+                         }
+                         : {
+                              label: "In stock",
+                              variant: "success" as const,
+                         }
 
      return (
           <div className="space-y-6 max-w-6xl mx-auto">
