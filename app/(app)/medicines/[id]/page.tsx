@@ -34,12 +34,21 @@ import { useMedicine } from "@/hooks/use-medicines"
 import { useBatchesByMedicine } from "@/hooks/use-batches"
 import { getBatchesByMedicineId } from "@/lib/mock-data"
 
+import {
+     getDaysUntilExpiry,
+     getAvailableBatches,
+     getEffectiveBatchStatus,
+     getExpiredStock,
+     sortBatchesByFEFO,
+} from "@/lib/inventory-utils"
+
 function MedicineDetailsContent() {
      const params = useParams<{ id: string }>()
      const id = params.id
      const router = useRouter()
 
      const { medicine, isLoading: medLoading } = useMedicine(id)
+
      const { batches: apiBatches, isLoading: batchLoading } =
           useBatchesByMedicine(id)
 
@@ -71,9 +80,11 @@ function MedicineDetailsContent() {
                          <h2 className="text-2xl font-bold mb-2">
                               Medicine not found
                          </h2>
+
                          <p className="text-muted-foreground mb-4">
                               The medicine you're looking for doesn't exist.
                          </p>
+
                          <Button onClick={() => router.push("/medicines")}>
                               Back to medicines
                          </Button>
@@ -82,20 +93,18 @@ function MedicineDetailsContent() {
           )
      }
 
-     function getDaysUntilExpiry(expiryDate: string): number {
-          const expiry = new Date(expiryDate)
-          const diffTime = expiry.getTime() - today!.getTime()
-          return Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-     }
-
+     // Calculate the number of days until expiry using the shared utility.
      function getExpiryStatus(expiryDate: string): {
           label: string
           variant: "success" | "warning" | "destructive"
      } {
-          const days = getDaysUntilExpiry(expiryDate)
+          const days = getDaysUntilExpiry(expiryDate, today!)
 
-          if (days < 0) {
-               return { label: "Expired", variant: "destructive" }
+          if (days === null || days < 0) {
+               return {
+                    label: "Expired",
+                    variant: "destructive",
+               }
           }
 
           if (days <= 60) {
@@ -111,38 +120,51 @@ function MedicineDetailsContent() {
           }
      }
 
-     const activeBatches = batches.filter(
-          (batch) => batch.status !== "expired"
-     )
+     // Only valid, non-empty batches contribute to available stock.
+     const activeBatches = getAvailableBatches(batches, today)
+
      const totalStock = activeBatches.reduce(
           (sum, batch) => sum + batch.quantity,
           0
      )
 
-     const expiredBatches = batches.filter(
-          (batch) => batch.status === "expired"
-     )
-     const expiredStock = expiredBatches.reduce(
-          (sum, batch) => sum + batch.quantity,
-          0
-     )
+     // Calculate the quantity that is expired and blocked from sale.
+     const expiredStock = getExpiredStock(batches, today)
 
-     const sortedBatches = [...batches].sort((a, b) => {
-          if (a.status === "expired" && b.status !== "expired") return 1
-          if (a.status !== "expired" && b.status === "expired") return -1
+     // Sort sellable batches first using FEFO, followed by expired and empty batches.
+     const sortedBatches = [
+          ...sortBatchesByFEFO(activeBatches),
 
-          return (
-               new Date(a.expiryDate).getTime() -
-               new Date(b.expiryDate).getTime()
-          )
-     })
+          ...sortBatchesByFEFO(
+               batches.filter(
+                    (batch) =>
+                         getEffectiveBatchStatus(batch, today) === "expired"
+               )
+          ),
+
+          ...sortBatchesByFEFO(
+               batches.filter(
+                    (batch) =>
+                         getEffectiveBatchStatus(batch, today) === "empty"
+               )
+          ),
+     ]
 
      const stockStatus =
           totalStock === 0
-               ? { label: "Out of stock", variant: "destructive" as const }
+               ? {
+                    label: "Out of stock",
+                    variant: "destructive" as const,
+               }
                : totalStock <= medicine.minimumStockLevel
-                    ? { label: "Low stock", variant: "warning" as const }
-                    : { label: "In stock", variant: "success" as const }
+                    ? {
+                         label: "Low stock",
+                         variant: "warning" as const,
+                    }
+                    : {
+                         label: "In stock",
+                         variant: "success" as const,
+                    }
 
      return (
           <div className="space-y-6 max-w-6xl mx-auto">
@@ -161,6 +183,7 @@ function MedicineDetailsContent() {
                                    {medicine.brandName} {medicine.strength}
                                    {medicine.strengthUnit}
                               </h1>
+
                               <p className="text-muted-foreground">
                                    {medicine.genericName} • {medicine.category}
                               </p>
@@ -175,18 +198,22 @@ function MedicineDetailsContent() {
                     </Button>
                </div>
 
+               {/* Stock summary cards */}
                <div className="grid gap-4 md:grid-cols-4">
                     <Card>
                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                               <CardTitle className="text-sm font-medium">
                                    Total Stock
                               </CardTitle>
+
                               <Package className="h-4 w-4 text-muted-foreground" />
                          </CardHeader>
+
                          <CardContent>
                               <div className="text-2xl font-bold">
                                    {totalStock}
                               </div>
+
                               <p className="text-xs text-muted-foreground">
                                    units available
                               </p>
@@ -198,12 +225,15 @@ function MedicineDetailsContent() {
                               <CardTitle className="text-sm font-medium">
                                    Active Batches
                               </CardTitle>
+
                               <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
                          </CardHeader>
+
                          <CardContent>
                               <div className="text-2xl font-bold">
                                    {activeBatches.length}
                               </div>
+
                               <p className="text-xs text-muted-foreground">
                                    sellable batches
                               </p>
@@ -215,12 +245,15 @@ function MedicineDetailsContent() {
                               <CardTitle className="text-sm font-medium">
                                    Expired Stock
                               </CardTitle>
+
                               <AlertTriangle className="h-4 w-4 text-destructive" />
                          </CardHeader>
+
                          <CardContent>
                               <div className="text-2xl font-bold text-destructive">
                                    {expiredStock}
                               </div>
+
                               <p className="text-xs text-muted-foreground">
                                    blocked from sale
                               </p>
@@ -233,6 +266,7 @@ function MedicineDetailsContent() {
                                    Status
                               </CardTitle>
                          </CardHeader>
+
                          <CardContent>
                               <Badge
                                    variant={stockStatus.variant}
@@ -240,6 +274,7 @@ function MedicineDetailsContent() {
                               >
                                    {stockStatus.label}
                               </Badge>
+
                               <p className="text-xs text-muted-foreground mt-2">
                                    Min: {medicine.minimumStockLevel} units
                               </p>
@@ -247,20 +282,24 @@ function MedicineDetailsContent() {
                     </Card>
                </div>
 
+               {/* Medicine tabs */}
                <Tabs defaultValue="batches" className="space-y-4">
                     <TabsList>
                          <TabsTrigger value="batches">
                               Batches & Expiry
                          </TabsTrigger>
+
                          <TabsTrigger value="details">
                               Medicine Details
                          </TabsTrigger>
                     </TabsList>
 
+                    {/* Batches and expiry tab */}
                     <TabsContent value="batches" className="space-y-4">
                          <Card>
                               <CardHeader>
                                    <CardTitle>Batch Inventory</CardTitle>
+
                                    <CardDescription>
                                         Batches are sorted by expiry date
                                         (FEFO - First Expiry First Out).
@@ -280,18 +319,23 @@ function MedicineDetailsContent() {
                                                        <TableHead>
                                                             Batch Number
                                                        </TableHead>
+
                                                        <TableHead>
                                                             Expiry Date
                                                        </TableHead>
+
                                                        <TableHead>
                                                             Status
                                                        </TableHead>
+
                                                        <TableHead className="text-right">
                                                             Quantity
                                                        </TableHead>
+
                                                        <TableHead>
                                                             Received Date
                                                        </TableHead>
+
                                                        <TableHead>
                                                             Supplier
                                                        </TableHead>
@@ -300,13 +344,29 @@ function MedicineDetailsContent() {
 
                                              <TableBody>
                                                   {sortedBatches.map((batch) => {
-                                                       const expiryStatus =
-                                                            getExpiryStatus(
-                                                                 batch.expiryDate
+                                                       const effectiveStatus =
+                                                            getEffectiveBatchStatus(
+                                                                 batch,
+                                                                 today
                                                             )
+
+                                                       const expiryStatus =
+                                                            effectiveStatus === "empty"
+                                                                 ? {
+                                                                      label: "Empty",
+                                                                      variant: "destructive" as const,
+                                                                 }
+                                                                 : effectiveStatus === "expired"
+                                                                      ? {
+                                                                           label: "Expired",
+                                                                           variant: "destructive" as const,
+                                                                      }
+                                                                      : getExpiryStatus(
+                                                                           batch.expiryDate
+                                                                      )
+
                                                        const isExpired =
-                                                            batch.status ===
-                                                            "expired"
+                                                            effectiveStatus === "expired"
 
                                                        return (
                                                             <TableRow
@@ -323,7 +383,7 @@ function MedicineDetailsContent() {
 
                                                                  <TableCell>
                                                                       {new Date(
-                                                                           batch.expiryDate
+                                                                           `${batch.expiryDate}T00:00:00`
                                                                       ).toLocaleDateString(
                                                                            "en-US",
                                                                            {
@@ -346,6 +406,7 @@ function MedicineDetailsContent() {
 
                                                                  <TableCell className="text-right font-medium">
                                                                       {batch.quantity}{" "}
+
                                                                       {isExpired && (
                                                                            <span className="text-xs text-muted-foreground">
                                                                                 (blocked)
@@ -355,7 +416,7 @@ function MedicineDetailsContent() {
 
                                                                  <TableCell className="text-sm text-muted-foreground">
                                                                       {new Date(
-                                                                           batch.receivedDate
+                                                                           `${batch.receivedDate}T00:00:00`
                                                                       ).toLocaleDateString(
                                                                            "en-US",
                                                                            {
@@ -379,10 +440,12 @@ function MedicineDetailsContent() {
                          </Card>
                     </TabsContent>
 
+                    {/* Medicine information tab */}
                     <TabsContent value="details" className="space-y-4">
                          <Card>
                               <CardHeader>
                                    <CardTitle>Medicine Information</CardTitle>
+
                                    <CardDescription>
                                         Master data for this medicine.
                                    </CardDescription>
@@ -394,6 +457,7 @@ function MedicineDetailsContent() {
                                              <p className="text-sm font-medium text-muted-foreground">
                                                   Brand Name
                                              </p>
+
                                              <p className="text-base font-semibold">
                                                   {medicine.brandName}
                                              </p>
@@ -403,6 +467,7 @@ function MedicineDetailsContent() {
                                              <p className="text-sm font-medium text-muted-foreground">
                                                   Generic Name
                                              </p>
+
                                              <p className="text-base">
                                                   {medicine.genericName}
                                              </p>
@@ -412,6 +477,7 @@ function MedicineDetailsContent() {
                                              <p className="text-sm font-medium text-muted-foreground">
                                                   Category
                                              </p>
+
                                              <p className="text-base">
                                                   {medicine.category}
                                              </p>
@@ -421,6 +487,7 @@ function MedicineDetailsContent() {
                                              <p className="text-sm font-medium text-muted-foreground">
                                                   Dosage Form
                                              </p>
+
                                              <p className="text-base">
                                                   {medicine.dosageForm}
                                              </p>
@@ -430,6 +497,7 @@ function MedicineDetailsContent() {
                                              <p className="text-sm font-medium text-muted-foreground">
                                                   Strength
                                              </p>
+
                                              <p className="text-base">
                                                   {medicine.strength}{" "}
                                                   {medicine.strengthUnit}
@@ -440,6 +508,7 @@ function MedicineDetailsContent() {
                                              <p className="text-sm font-medium text-muted-foreground">
                                                   Packaging Unit
                                              </p>
+
                                              <p className="text-base">
                                                   {medicine.packagingUnit}
                                              </p>
@@ -449,6 +518,7 @@ function MedicineDetailsContent() {
                                              <p className="text-sm font-medium text-muted-foreground">
                                                   Manufacturer
                                              </p>
+
                                              <p className="text-base">
                                                   {medicine.manufacturer}
                                              </p>
@@ -458,6 +528,7 @@ function MedicineDetailsContent() {
                                              <p className="text-sm font-medium text-muted-foreground">
                                                   Barcode
                                              </p>
+
                                              <p className="text-base font-mono">
                                                   {medicine.barcode || "—"}
                                              </p>
@@ -474,6 +545,7 @@ function MedicineDetailsContent() {
                                                   <p className="text-sm font-medium text-muted-foreground">
                                                        Purchase Price
                                                   </p>
+
                                                   <p className="text-base font-semibold">
                                                        ETB{" "}
                                                        {medicine.purchasePrice.toFixed(2)}
@@ -484,6 +556,7 @@ function MedicineDetailsContent() {
                                                   <p className="text-sm font-medium text-muted-foreground">
                                                        Selling Price
                                                   </p>
+
                                                   <p className="text-base font-semibold">
                                                        ETB{" "}
                                                        {medicine.sellingPrice.toFixed(2)}
@@ -494,6 +567,7 @@ function MedicineDetailsContent() {
                                                   <p className="text-sm font-medium text-muted-foreground">
                                                        Minimum Stock Level
                                                   </p>
+
                                                   <p className="text-base font-semibold">
                                                        {medicine.minimumStockLevel} units
                                                   </p>
@@ -506,6 +580,7 @@ function MedicineDetailsContent() {
                                              <h3 className="text-sm font-semibold mb-2">
                                                   Description
                                              </h3>
+
                                              <p className="text-sm text-muted-foreground">
                                                   {medicine.description}
                                              </p>
