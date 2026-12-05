@@ -8,7 +8,7 @@ export type EffectiveBatchStatus =
 
 const NEAR_EXPIRY_DAYS = 60
 
-// convert a date to a UTC date-only value to prevent timezone differences from changing expiry calculations
+// convert a date to a UTC date only value to prevent timezone differences from changing expiry calculations
 function toUtcDate(date: Date): Date {
      return new Date(
           Date.UTC(
@@ -42,7 +42,7 @@ export function getDaysUntilExpiry(
 // determine the status of a batch using its quantity, stored status and expiry date
 export function getEffectiveBatchStatus(
      batch: Batch,
-     today: Date = new Date()
+     today: Date
 ): EffectiveBatchStatus {
      if (batch.quantity <= 0) {
           return "empty"
@@ -57,7 +57,7 @@ export function getEffectiveBatchStatus(
           today
      )
 
-     // invalid or past expiry dates must not be treated as available
+     // invalid/past expiry dates must not be treated as available
      if (daysUntilExpiry === null || daysUntilExpiry < 0) {
           return "expired"
      }
@@ -72,7 +72,7 @@ export function getEffectiveBatchStatus(
 // return only batches that can contribute to available stock
 export function getAvailableBatches(
      batchList: Batch[],
-     today: Date = new Date()
+     today: Date
 ): Batch[] {
      return batchList.filter((batch) => {
           const status = getEffectiveBatchStatus(batch, today)
@@ -84,7 +84,7 @@ export function getAvailableBatches(
 // calculate sellable stock from eligible batches only
 export function getAvailableStock(
      batchList: Batch[],
-     today: Date = new Date()
+     today: Date
 ): number {
      return getAvailableBatches(batchList, today).reduce(
           (total, batch) => total + batch.quantity,
@@ -95,7 +95,7 @@ export function getAvailableStock(
 // calculate stock that is expired and must not be sold
 export function getExpiredStock(
      batchList: Batch[],
-     today: Date = new Date()
+     today: Date
 ): number {
      return batchList.reduce((total, batch) => {
           return getEffectiveBatchStatus(batch, today) === "expired"
