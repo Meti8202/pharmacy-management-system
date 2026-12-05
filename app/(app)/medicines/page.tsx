@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect } from "react"
@@ -76,18 +77,66 @@ export default function MedicinesPage() {
           )
      }
 
-     // calculate stock using the shared inventory rules
+     // calculate stock and status using the shared inventory rules
      const medicinesWithStock = medicines.map((med) => {
           const medBatches = batches[med.id] || []
 
           const totalStock = getAvailableStock(medBatches, today)
 
+          // Find available batches with valid expiry dates
+          const availableBatches = medBatches.filter((batch) => {
+               return getAvailableStock([batch], today) > 0
+          })
+
+          // Check whether an available batch expires within 60 days
+          const hasNearExpiryBatch = availableBatches.some((batch) => {
+               const expiryDateString = String(batch.expiryDate ?? "")
+
+               // Accept valid YYYY-MM-DD date strings only
+               if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDateString)) {
+                    return false
+               }
+
+               const [year, month, day] = expiryDateString
+                    .split("-")
+                    .map(Number)
+
+               const expiryDate = new Date(
+                    Date.UTC(year, month - 1, day)
+               )
+
+               // Reject invalid calendar dates
+               if (
+                    expiryDate.getUTCFullYear() !== year ||
+                    expiryDate.getUTCMonth() !== month - 1 ||
+                    expiryDate.getUTCDate() !== day
+               ) {
+                    return false
+               }
+
+               const todayDate = Date.UTC(
+                    today.getUTCFullYear(),
+                    today.getUTCMonth(),
+                    today.getUTCDate()
+               )
+
+               const daysUntilExpiry = Math.floor(
+                    (expiryDate.getTime() - todayDate) /
+                    (1000 * 60 * 60 * 24)
+               )
+
+               return daysUntilExpiry >= 0 && daysUntilExpiry <= 60
+          })
+
+          // Apply the same status priority used by the other inventory pages
           let status = "In stock"
 
           if (totalStock === 0) {
                status = "Out of stock"
           } else if (totalStock <= med.minimumStockLevel) {
                status = "Low stock"
+          } else if (hasNearExpiryBatch) {
+               status = "Expiry soon"
           }
 
           return {
@@ -244,7 +293,8 @@ export default function MedicinesPage() {
                                                                  variant={
                                                                       med.status === "Out of stock"
                                                                            ? "destructive"
-                                                                           : med.status === "Low stock"
+                                                                           : med.status === "Low stock" ||
+                                                                                med.status === "Expiry soon"
                                                                                 ? "warning"
                                                                                 : "success"
                                                                  }
