@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect } from "react"
@@ -10,26 +11,32 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { medicines, batches } from "@/lib/mock-data"
-
-// Calculate the difference between two calendar dates without timezone issues.
-function getDaysUntilExpiry(expiryDate: string, today: Date): number {
-     const [year, month, day] = expiryDate.split("-").map(Number)
-
-     const expiry = Date.UTC(year, month - 1, day)
-     const todayUtc = Date.UTC(
-          today.getFullYear(),
-          today.getMonth(),
-          today.getDate()
-     )
-
-     return Math.ceil((expiry - todayUtc) / (1000 * 60 * 60 * 24))
-}
+import {
+     getDaysUntilExpiry,
+     getEffectiveBatchStatus,
+     getAvailableBatches,
+} from "@/lib/inventory-utils"
 
 // Format date-only strings without shifting the displayed calendar day.
 function formatDate(dateString: string): string {
      const [year, month, day] = dateString.split("-").map(Number)
 
-     return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+     if (!year || !month || !day) {
+          return "Invalid date"
+     }
+
+     const date = new Date(year, month - 1, day)
+
+     // Reject dates that JavaScript would otherwise normalize.
+     if (
+          date.getFullYear() !== year ||
+          date.getMonth() !== month - 1 ||
+          date.getDate() !== day
+     ) {
+          return "Invalid date"
+     }
+
+     return date.toLocaleDateString("en-US", {
           year: "numeric",
           month: "short",
           day: "numeric",
@@ -54,19 +61,10 @@ export default function StockAlertsPage() {
           )
      }
 
-     // Calculate available stock using only valid, non-expired batches.
+     // Calculate available stock using the shared inventory utility.
      const stockLevels = medicines.map(medicine => {
           const medicineBatches = batches[medicine.id] || []
-
-          const availableBatches = medicineBatches.filter(batch => {
-               const daysUntilExpiry = getDaysUntilExpiry(batch.expiryDate, today)
-
-               return (
-                    batch.quantity > 0 &&
-                    batch.status !== "expired" &&
-                    daysUntilExpiry >= 0
-               )
-          })
+          const availableBatches = getAvailableBatches(medicineBatches, today)
 
           const totalStock = availableBatches.reduce(
                (sum, batch) => sum + batch.quantity,
@@ -86,14 +84,14 @@ export default function StockAlertsPage() {
           return { ...medicine, totalStock, status }
      })
 
-     // Build expiry alerts only for batches that still contain stock.
+     // Build expiry alerts using the same status rules as the other inventory pages.
      const allBatches: Array<{
           medicineId: string
           medicineName: string
           batchNumber: string
           expiryDate: string
           quantity: number
-          daysUntilExpiry: number
+          daysUntilExpiry: number | null
           status: "expired" | "near-expiry" | "ok"
      }> = []
 
@@ -106,13 +104,14 @@ export default function StockAlertsPage() {
                     return
                }
 
+               const batchStatus = getEffectiveBatchStatus(batch, today)
                const daysUntilExpiry = getDaysUntilExpiry(batch.expiryDate, today)
 
                let status: "expired" | "near-expiry" | "ok"
 
-               if (batch.status === "expired" || daysUntilExpiry < 0) {
+               if (batchStatus === "expired") {
                     status = "expired"
-               } else if (daysUntilExpiry <= 60) {
+               } else if (batchStatus === "near-expiry") {
                     status = "near-expiry"
                } else {
                     status = "ok"
@@ -343,8 +342,8 @@ export default function StockAlertsPage() {
                                                   </TableRow>
                                              </TableHeader>
                                              <TableBody>
-                                                  {nearExpiryBatches
-                                                       .sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry)
+                                                  {[...nearExpiryBatches]
+                                                       .sort((a, b) => (a.daysUntilExpiry ?? Infinity) - (b.daysUntilExpiry ?? Infinity))
                                                        .map(batch => (
                                                             <TableRow key={batch.batchNumber}>
                                                                  <TableCell className="font-medium">{batch.medicineName}</TableCell>
@@ -401,9 +400,11 @@ export default function StockAlertsPage() {
                                                             <TableCell>{formatDate(batch.expiryDate)}</TableCell>
                                                             <TableCell className="text-right">
                                                                  <Badge variant="destructive">
-                                                                      {batch.daysUntilExpiry < 0
-                                                                           ? `${Math.abs(batch.daysUntilExpiry)} days ago`
-                                                                           : "Marked expired"}
+                                                                      {batch.daysUntilExpiry === null
+                                                                           ? "Invalid date"
+                                                                           : batch.daysUntilExpiry < 0
+                                                                                ? `${Math.abs(batch.daysUntilExpiry)} days ago`
+                                                                                : "Marked expired"}
                                                                  </Badge>
                                                             </TableCell>
                                                             <TableCell className="text-right font-medium text-destructive">
