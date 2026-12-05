@@ -1,7 +1,9 @@
+
 "use client"
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
+import useSWR from "swr"
 import {
      Card,
      CardContent,
@@ -46,7 +48,11 @@ import {
      Edit,
      AlertTriangle,
 } from "lucide-react"
-import { medicines, batches } from "@/lib/mock-data"
+import {
+     medicines,
+     batches,
+     type Medicine,
+} from "@/lib/mock-data"
 import {
      getAvailableBatches,
      getAvailableStock,
@@ -54,11 +60,10 @@ import {
      sortBatchesByFEFO,
 } from "@/lib/inventory-utils"
 
-function getInventoryData(today: Date) {
-     return medicines.map((medicine) => {
+function getInventoryData(today: Date, medicineList: Medicine[]) {
+     return medicineList.map((medicine) => {
           const medicineBatches = batches[medicine.id] || []
 
-          // Only batches that are not expired or empty contribute to available stock.
           const availableBatches = getAvailableBatches(
                medicineBatches,
                today
@@ -71,7 +76,6 @@ function getInventoryData(today: Date) {
 
           const batchCount = availableBatches.length
 
-          // Find the earliest expiry among batches that still have available stock.
           const sortedAvailableBatches = sortBatchesByFEFO(
                availableBatches
           )
@@ -106,16 +110,6 @@ function getInventoryData(today: Date) {
      })
 }
 
-const categories = [
-     "All categories",
-     "Antibiotics",
-     "Analgesics",
-     "Antidiabetics",
-     "Antacids",
-     "Antihistamines",
-     "Respiratory",
-]
-
 const statusFilters = [
      "All statuses",
      "In stock",
@@ -126,6 +120,15 @@ const statusFilters = [
 
 export default function InventoryPage() {
      const router = useRouter()
+
+     // Subscribe to the same SWR cache updated by medicine registration.
+     const { data: inventoryMedicines = medicines } = useSWR<Medicine[]>(
+          ["medicines", undefined],
+          () => medicines,
+          {
+               fallbackData: medicines,
+          }
+     )
 
      const [searchTerm, setSearchTerm] = useState("")
      const [categoryFilter, setCategoryFilter] = useState("All categories")
@@ -154,7 +157,17 @@ export default function InventoryPage() {
           )
      }
 
-     const inventoryData = getInventoryData(today)
+     const inventoryData = getInventoryData(today, inventoryMedicines)
+
+     // Generate categories from the medicines in the updated SWR cache.
+     const categories = [
+          "All categories",
+          ...Array.from(
+               new Set(
+                    inventoryMedicines.map((medicine) => medicine.category)
+               )
+          ).sort((a, b) => a.localeCompare(b)),
+     ]
 
      const filteredInventory = inventoryData.filter((item) => {
           const matchesSearch =
@@ -275,7 +288,6 @@ export default function InventoryPage() {
                     updatedQuantity === 0 ? "empty" : "active"
           }
 
-          // Refresh the inventory calculations after the adjustment.
           setToday(new Date())
           setAdjustmentOpen(false)
      }
@@ -624,7 +636,7 @@ export default function InventoryPage() {
                                    <Input
                                         value={
                                              selectedMedicine
-                                                  ? medicines.find(
+                                                  ? inventoryMedicines.find(
                                                        (medicine) =>
                                                             medicine.id === selectedMedicine
                                                   )?.brandName || ""
@@ -638,7 +650,9 @@ export default function InventoryPage() {
                                    <Label>Batch</Label>
                                    <Select
                                         value={selectedBatchNumber}
-                                        onValueChange={(value) => setSelectedBatchNumber(value ?? "")}
+                                        onValueChange={(value) =>
+                                             setSelectedBatchNumber(value ?? "")
+                                        }
                                    >
                                         <SelectTrigger className="w-full">
                                              <SelectValue placeholder="Select batch" />
@@ -649,8 +663,14 @@ export default function InventoryPage() {
                                              align="start"
                                              className="max-h-48 overflow-y-auto"
                                         >
-                                             {(selectedMedicine ? batches[selectedMedicine] || [] : []).map((batch) => (
-                                                  <SelectItem key={batch.batchNumber} value={batch.batchNumber}>
+                                             {(selectedMedicine
+                                                  ? batches[selectedMedicine] || []
+                                                  : []
+                                             ).map((batch) => (
+                                                  <SelectItem
+                                                       key={batch.batchNumber}
+                                                       value={batch.batchNumber}
+                                                  >
                                                        {batch.batchNumber} ({batch.quantity} units)
                                                   </SelectItem>
                                              ))}
