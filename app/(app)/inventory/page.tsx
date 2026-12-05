@@ -60,6 +60,18 @@ import {
      sortBatchesByFEFO,
 } from "@/lib/inventory-utils"
 
+interface StockAdjustmentRecord {
+     id: string
+     medicineId: string
+     medicineName: string
+     batchNumber: string
+     previousQuantity: number
+     newQuantity: number
+     adjustmentAmount: number
+     reason: string
+     adjustedAt: string
+}
+
 function getInventoryData(today: Date, medicineList: Medicine[]) {
      return medicineList.map((medicine) => {
           const medicineBatches = batches[medicine.id] || []
@@ -121,7 +133,6 @@ const statusFilters = [
 export default function InventoryPage() {
      const router = useRouter()
 
-     // subscribe to the same SWR cache updated by medicine registration
      const { data: inventoryMedicines = medicines } = useSWR<Medicine[]>(
           ["medicines", undefined],
           () => medicines,
@@ -141,6 +152,11 @@ export default function InventoryPage() {
      const [adjustmentReason, setAdjustmentReason] = useState("")
      const [adjustmentError, setAdjustmentError] = useState("")
 
+     // Stores stock adjustment records during the current page session.
+     const [adjustmentHistory, setAdjustmentHistory] = useState<
+          StockAdjustmentRecord[]
+     >([])
+
      const [today, setToday] = useState<Date | null>(null)
 
      useEffect(() => {
@@ -159,7 +175,6 @@ export default function InventoryPage() {
 
      const inventoryData = getInventoryData(today, inventoryMedicines)
 
-     // generate categories from the medicines in the updated SWR cache
      const categories = [
           "All categories",
           ...Array.from(
@@ -272,7 +287,8 @@ export default function InventoryPage() {
                return
           }
 
-          const updatedQuantity = selectedBatch.quantity + quantity
+          const previousQuantity = selectedBatch.quantity
+          const updatedQuantity = previousQuantity + quantity
 
           if (updatedQuantity < 0) {
                setAdjustmentError(
@@ -281,12 +297,43 @@ export default function InventoryPage() {
                return
           }
 
+          const medicine = inventoryMedicines.find(
+               (item) => item.id === selectedMedicine
+          )
+
+          if (!medicine) {
+               setAdjustmentError(
+                    "The selected medicine could not be found."
+               )
+               return
+          }
+
+          // Create a history record before updating the batch.
+          const adjustmentRecord: StockAdjustmentRecord = {
+               id: `ADJ-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+               medicineId: selectedMedicine,
+               medicineName: medicine.brandName,
+               batchNumber: selectedBatchNumber,
+               previousQuantity,
+               newQuantity: updatedQuantity,
+               adjustmentAmount: quantity,
+               reason: adjustmentReason.trim(),
+               adjustedAt: new Date().toISOString(),
+          }
+
+          // Update the batch quantity.
           selectedBatch.quantity = updatedQuantity
 
           if (selectedBatch.status !== "expired") {
                selectedBatch.status =
                     updatedQuantity === 0 ? "empty" : "active"
           }
+
+          // Save the adjustment record in the current session.
+          setAdjustmentHistory((previousHistory) => [
+               adjustmentRecord,
+               ...previousHistory,
+          ])
 
           setToday(new Date())
           setAdjustmentOpen(false)
@@ -311,7 +358,6 @@ export default function InventoryPage() {
           const escapeCsv = (value: string | number | null) => {
                let text = String(value ?? "")
 
-               // prevent spreadsheet formula execution from text values
                if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) {
                     text = `'${text}`
                }
@@ -478,7 +524,6 @@ export default function InventoryPage() {
                </div>
 
                <div className="flex gap-2">
-
                     <Button variant="outline" onClick={handleExport}>
                          <Download className="mr-2 h-4 w-4" />
                          Export
@@ -691,6 +736,97 @@ export default function InventoryPage() {
                                    </TableBody>
                               </Table>
                          </div>
+                    </CardContent>
+               </Card>
+
+               {/* Stock adjustment history */}
+               <Card className="border-muted">
+                    <CardHeader>
+                         <CardTitle>Stock adjustment history</CardTitle>
+                         <CardDescription>
+                              A record of stock quantity changes made during this session.
+                         </CardDescription>
+                    </CardHeader>
+
+                    <CardContent>
+                         {adjustmentHistory.length === 0 ? (
+                              <div className="py-8 text-center text-muted-foreground">
+                                   No stock adjustments have been recorded yet.
+                              </div>
+                         ) : (
+                              <div className="rounded-md border overflow-x-auto">
+                                   <Table>
+                                        <TableHeader>
+                                             <TableRow className="bg-muted/50">
+                                                  <TableHead>Medicine</TableHead>
+                                                  <TableHead>Batch</TableHead>
+                                                  <TableHead className="text-right">
+                                                       Previous
+                                                  </TableHead>
+                                                  <TableHead className="text-right">
+                                                       Change
+                                                  </TableHead>
+                                                  <TableHead className="text-right">
+                                                       New quantity
+                                                  </TableHead>
+                                                  <TableHead>Reason</TableHead>
+                                                  <TableHead>Date and time</TableHead>
+                                             </TableRow>
+                                        </TableHeader>
+
+                                        <TableBody>
+                                             {adjustmentHistory.map((record) => (
+                                                  <TableRow key={record.id}>
+                                                       <TableCell>
+                                                            <div className="font-medium">
+                                                                 {record.medicineName}
+                                                            </div>
+                                                            <div className="text-xs text-muted-foreground">
+                                                                 {record.medicineId}
+                                                            </div>
+                                                       </TableCell>
+
+                                                       <TableCell>
+                                                            {record.batchNumber}
+                                                       </TableCell>
+
+                                                       <TableCell className="text-right">
+                                                            {record.previousQuantity}
+                                                       </TableCell>
+
+                                                       <TableCell className="text-right">
+                                                            <span
+                                                                 className={
+                                                                      record.adjustmentAmount > 0
+                                                                           ? "text-success font-medium"
+                                                                           : "text-destructive font-medium"
+                                                                 }
+                                                            >
+                                                                 {record.adjustmentAmount > 0
+                                                                      ? `+${record.adjustmentAmount}`
+                                                                      : record.adjustmentAmount}
+                                                            </span>
+                                                       </TableCell>
+
+                                                       <TableCell className="text-right font-medium">
+                                                            {record.newQuantity}
+                                                       </TableCell>
+
+                                                       <TableCell className="max-w-56 whitespace-normal">
+                                                            {record.reason}
+                                                       </TableCell>
+
+                                                       <TableCell className="whitespace-nowrap">
+                                                            {new Date(
+                                                                 record.adjustedAt
+                                                            ).toLocaleString()}
+                                                       </TableCell>
+                                                  </TableRow>
+                                             ))}
+                                        </TableBody>
+                                   </Table>
+                              </div>
+                         )}
                     </CardContent>
                </Card>
 
