@@ -27,6 +27,50 @@ export interface Batch {
      status: "active" | "expired" | "empty"
 }
 
+export interface Supplier {
+     id: string
+     name: string
+     contactPerson: string
+     phone: string
+     email: string
+     address: string
+     status: "active" | "inactive"
+}
+
+
+export const suppliers: Supplier[] = [
+     {
+          id: "SUP-001",
+          name: "Ethiopian Pharmaceuticals",
+          contactPerson: "Abebe Kebede",
+          phone: "0912345678",
+          email: "info@ethiopianpharma.com",
+          address: "Addis Ababa",
+          status: "active",
+     },
+     {
+          id: "SUP-002",
+          name: "MedSource Trading",
+          contactPerson: "Mekdes Alemu",
+          phone: "0923456789",
+          email: "sales@medsource.com",
+          address: "Addis Ababa",
+          status: "active",
+     },
+     {
+          id: "SUP-003",
+          name: "HealthCare Distributors",
+          contactPerson: "Dawit Tadesse",
+          phone: "0934567890",
+          email: "contact@healthcare.com",
+          address: "Adama",
+          status: "inactive",
+     },
+]
+
+
+
+
 export const medicines: Medicine[] = [
      {
           id: "MED-001",
