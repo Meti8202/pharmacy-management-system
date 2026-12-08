@@ -33,7 +33,7 @@ const items = [
      { title: "Suppliers", url: "/suppliers", icon: Users },
      { title: "Purchase Orders", url: "/purchase-orders", icon: FileText },
      { title: "Receiving", url: "/receiving", icon: Truck },
-     { title: "Point of Sale", url: "/pos", icon: ShoppingCart },
+     { title: "Point of Sale", url: "/point-of-sale", icon: ShoppingCart },
      { title: "Reports", url: "/reports", icon: BarChart3 },
 ]
 
