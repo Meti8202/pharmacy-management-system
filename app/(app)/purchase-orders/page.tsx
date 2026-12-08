@@ -1,3 +1,7 @@
+"use client"
+
+import { useState } from "react"
+
 import {
      Card,
      CardContent,
@@ -5,6 +9,7 @@ import {
      CardHeader,
      CardTitle,
 } from "@/components/ui/card"
+
 import {
      Table,
      TableBody,
@@ -13,34 +18,181 @@ import {
      TableHeader,
      TableRow,
 } from "@/components/ui/table"
+
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 
 import {
-     purchaseOrders,
+     Dialog,
+     DialogContent,
+     DialogDescription,
+     DialogHeader,
+     DialogTitle,
+     DialogFooter,
+} from "@/components/ui/dialog"
+
+import {
+     purchaseOrders as mockPurchaseOrders,
      suppliers,
      medicines,
+     type PurchaseOrder,
+     type PurchaseOrderItem,
 } from "@/lib/mock-data"
 
-export default function PurchaseOrdersPage() {
-     // Calculate the total value of each purchase order
-     const ordersWithDetails = purchaseOrders.map((order) => {
-          const supplier = suppliers.find(
-               (s) => s.id === order.supplierId
-          )
+import { Plus, Trash2 } from "lucide-react"
 
-          const total = order.items.reduce(
+export default function PurchaseOrdersPage() {
+     const [purchaseOrderList, setPurchaseOrderList] =
+          useState<PurchaseOrder[]>(mockPurchaseOrders)
+
+     const [dialogOpen, setDialogOpen] = useState(false)
+
+     const [supplierId, setSupplierId] = useState("")
+
+     const [expectedDeliveryDate, setExpectedDeliveryDate] =
+          useState("")
+
+     const [items, setItems] = useState<PurchaseOrderItem[]>([
+          {
+               medicineId: "",
+               quantity: 1,
+               unitPrice: 0,
+          },
+     ])
+
+     const activeSuppliers = suppliers.filter(
+          (supplier) => supplier.status === "active"
+     )
+
+     // calculate the total value of an order
+     function calculateTotal(orderItems: PurchaseOrderItem[]) {
+          return orderItems.reduce(
                (sum, item) => sum + item.quantity * item.unitPrice,
                0
           )
+     }
 
-          return {
-               ...order,
-               supplierName: supplier?.name ?? "Unknown supplier",
-               total,
+     const orderTotal = calculateTotal(items)
+
+     // add another medicine row
+     function addMedicineRow() {
+          setItems([
+               ...items,
+               {
+                    medicineId: "",
+                    quantity: 1,
+                    unitPrice: 0,
+               },
+          ])
+     }
+
+     // update a medicine row
+     function updateItem(
+          index: number,
+          field: keyof PurchaseOrderItem,
+          value: string
+     ) {
+          const updatedItems = [...items]
+
+          if (field === "medicineId") {
+               const selectedMedicine = medicines.find(
+                    (medicine) => medicine.id === value
+               )
+
+               updatedItems[index] = {
+                    ...updatedItems[index],
+                    medicineId: value,
+                    unitPrice: selectedMedicine?.purchasePrice ?? 0,
+               }
+          } else if (field === "quantity") {
+               updatedItems[index] = {
+                    ...updatedItems[index],
+                    quantity: Number(value),
+               }
+          } else if (field === "unitPrice") {
+               updatedItems[index] = {
+                    ...updatedItems[index],
+                    unitPrice: Number(value),
+               }
           }
-     })
 
-     // Choose a badge style based on order status
+          setItems(updatedItems)
+     }
+
+     // remove a medicine row
+     function removeMedicineRow(index: number) {
+          setItems(items.filter((_, i) => i !== index))
+     }
+
+     // reset the form
+     function resetForm() {
+          setSupplierId("")
+          setExpectedDeliveryDate("")
+          setItems([
+               {
+                    medicineId: "",
+                    quantity: 1,
+                    unitPrice: 0,
+               },
+          ])
+     }
+
+     // create a purchase order
+     function handleCreateOrder(status: "draft" | "submitted") {
+          const validItems = items.filter(
+               (item) =>
+                    item.medicineId &&
+                    item.quantity > 0 &&
+                    item.unitPrice >= 0 &&
+                    Number.isFinite(item.quantity) &&
+                    Number.isFinite(item.unitPrice)
+          )
+
+          if (!supplierId) {
+               alert("Please select a supplier.")
+               return
+          }
+
+          if (!expectedDeliveryDate) {
+               alert("Please select an expected delivery date.")
+               return
+          }
+
+          if (validItems.length === 0) {
+               alert("Please add at least one valid medicine.")
+               return
+          }
+
+          // generate the next purchase order ID
+          const nextNumber =
+               Math.max(
+                    0,
+                    ...purchaseOrderList.map((order) =>
+                         Number(order.id.replace("PO-", "")) || 0
+                    )
+               ) + 1
+
+          const newOrder: PurchaseOrder = {
+               id: `PO-${String(nextNumber).padStart(3, "0")}`,
+               supplierId,
+               orderDate: new Date().toLocaleDateString("en-CA"),
+               expectedDeliveryDate,
+               status,
+               items: validItems,
+          }
+
+          setPurchaseOrderList((previousOrders) => [
+               newOrder,
+               ...previousOrders,
+          ])
+
+          resetForm()
+          setDialogOpen(false)
+     }
+
+     // choose a badge style based on order status
      function getStatusVariant(status: string) {
           switch (status) {
                case "submitted":
@@ -56,13 +208,28 @@ export default function PurchaseOrdersPage() {
           }
      }
 
-     // Make status easier to read
+     // make status easier to read
      function formatStatus(status: string) {
           return status
                .split("_")
                .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
                .join(" ")
      }
+
+     // add supplier names and totals to the orders
+     const ordersWithDetails = purchaseOrderList.map((order) => {
+          const supplier = suppliers.find(
+               (s) => s.id === order.supplierId
+          )
+
+          const total = calculateTotal(order.items)
+
+          return {
+               ...order,
+               supplierName: supplier?.name ?? "Unknown supplier",
+               total,
+          }
+     })
 
      return (
           <div className="space-y-6">
@@ -72,10 +239,19 @@ export default function PurchaseOrdersPage() {
 
                <Card className="border-muted">
                     <CardHeader>
-                         <CardTitle>Purchase Orders</CardTitle>
-                         <CardDescription>
-                              {ordersWithDetails.length} purchase orders
-                         </CardDescription>
+                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                              <div>
+                                   <CardTitle>Purchase Orders</CardTitle>
+                                   <CardDescription>
+                                        {ordersWithDetails.length} purchase orders
+                                   </CardDescription>
+                              </div>
+
+                              <Button onClick={() => setDialogOpen(true)}>
+                                   <Plus className="mr-2 h-4 w-4" />
+                                   Create Purchase Order
+                              </Button>
+                         </div>
                     </CardHeader>
 
                     <CardContent>
@@ -86,21 +262,27 @@ export default function PurchaseOrdersPage() {
                                              <TableHead className="font-semibold">
                                                   Order ID
                                              </TableHead>
+
                                              <TableHead className="font-semibold">
                                                   Supplier
                                              </TableHead>
+
                                              <TableHead className="font-semibold">
                                                   Order Date
                                              </TableHead>
+
                                              <TableHead className="font-semibold">
                                                   Expected Delivery
                                              </TableHead>
+
                                              <TableHead className="font-semibold text-center">
                                                   Items
                                              </TableHead>
+
                                              <TableHead className="font-semibold text-right">
                                                   Total
                                              </TableHead>
+
                                              <TableHead className="font-semibold text-center">
                                                   Status
                                              </TableHead>
@@ -146,7 +328,14 @@ export default function PurchaseOrdersPage() {
 
                                                        <TableCell className="text-center">
                                                             <Badge
-                                                                 variant={getStatusVariant(order.status) as "default" | "success" | "warning" | "destructive" | "secondary"}
+                                                                 variant={
+                                                                      getStatusVariant(order.status) as
+                                                                      | "default"
+                                                                      | "success"
+                                                                      | "warning"
+                                                                      | "destructive"
+                                                                      | "secondary"
+                                                                 }
                                                             >
                                                                  {formatStatus(order.status)}
                                                             </Badge>
@@ -159,6 +348,207 @@ export default function PurchaseOrdersPage() {
                          </div>
                     </CardContent>
                </Card>
+
+               {/* Create Purchase Order Dialog */}
+               <Dialog
+                    open={dialogOpen}
+                    onOpenChange={(open) => {
+                         setDialogOpen(open)
+
+                         if (!open) {
+                              resetForm()
+                         }
+                    }}
+               >
+                    <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto bg-background">
+                         <DialogHeader>
+                              <DialogTitle>Create Purchase Order</DialogTitle>
+                              <DialogDescription>
+                                   Select a supplier and add the medicines you want to order.
+                              </DialogDescription>
+                         </DialogHeader>
+
+                         <div className="space-y-5">
+                              {/* Supplier */}
+                              <div className="space-y-2">
+                                   <Label htmlFor="supplier">
+                                        Supplier
+                                   </Label>
+
+                                   <select
+                                        id="supplier"
+                                        value={supplierId}
+                                        onChange={(e) =>
+                                             setSupplierId(e.target.value)
+                                        }
+                                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                   >
+                                        <option value="">
+                                             Select a supplier
+                                        </option>
+
+                                        {activeSuppliers.map((supplier) => (
+                                             <option
+                                                  key={supplier.id}
+                                                  value={supplier.id}
+                                             >
+                                                  {supplier.name}
+                                             </option>
+                                        ))}
+                                   </select>
+                              </div>
+
+                              {/* Expected Delivery Date */}
+                              <div className="space-y-2">
+                                   <Label htmlFor="deliveryDate">
+                                        Expected Delivery Date
+                                   </Label>
+
+                                   <Input
+                                        id="deliveryDate"
+                                        type="date"
+                                        value={expectedDeliveryDate}
+                                        onChange={(e) =>
+                                             setExpectedDeliveryDate(e.target.value)
+                                        }
+                                   />
+                              </div>
+
+                              {/* Medicine Items */}
+                              <div className="space-y-3">
+                                   <div className="flex items-center justify-between">
+                                        <Label>Order Items</Label>
+
+                                        <Button
+                                             type="button"
+                                             variant="outline"
+                                             size="sm"
+                                             onClick={addMedicineRow}
+                                        >
+                                             <Plus className="mr-2 h-4 w-4" />
+                                             Add Medicine
+                                        </Button>
+                                   </div>
+
+                                   {items.map((item, index) => (
+                                        <div
+                                             key={index}
+                                             className="grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-md border p-3"
+                                        >
+                                             <div className="sm:col-span-5 space-y-2">
+                                                  <Label>Medicine</Label>
+
+                                                  <select
+                                                       value={item.medicineId}
+                                                       onChange={(e) =>
+                                                            updateItem(
+                                                                 index,
+                                                                 "medicineId",
+                                                                 e.target.value
+                                                            )
+                                                       }
+                                                       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                                  >
+                                                       <option value="">
+                                                            Select medicine
+                                                       </option>
+
+                                                       {medicines.map((medicine) => (
+                                                            <option
+                                                                 key={medicine.id}
+                                                                 value={medicine.id}
+                                                            >
+                                                                 {medicine.brandName} ({medicine.id})
+                                                            </option>
+                                                       ))}
+                                                  </select>
+                                             </div>
+
+                                             <div className="sm:col-span-2 space-y-2">
+                                                  <Label>Quantity</Label>
+
+                                                  <Input
+                                                       type="number"
+                                                       min="1"
+                                                       value={item.quantity}
+                                                       onChange={(e) =>
+                                                            updateItem(
+                                                                 index,
+                                                                 "quantity",
+                                                                 e.target.value
+                                                            )
+                                                       }
+                                                  />
+                                             </div>
+
+                                             <div className="sm:col-span-3 space-y-2">
+                                                  <Label>Unit Price</Label>
+
+                                                  <Input
+                                                       type="number"
+                                                       min="0"
+                                                       step="0.01"
+                                                       value={item.unitPrice}
+                                                       onChange={(e) =>
+                                                            updateItem(
+                                                                 index,
+                                                                 "unitPrice",
+                                                                 e.target.value
+                                                            )
+                                                       }
+                                                  />
+                                             </div>
+
+                                             <div className="sm:col-span-2 flex items-end">
+                                                  <Button
+                                                       type="button"
+                                                       variant="ghost"
+                                                       size="icon"
+                                                       disabled={items.length === 1}
+                                                       onClick={() =>
+                                                            removeMedicineRow(index)
+                                                       }
+                                                  >
+                                                       <Trash2 className="h-4 w-4 text-destructive" />
+                                                  </Button>
+                                             </div>
+
+                                             <div className="sm:col-span-12 text-right text-sm text-muted-foreground">
+                                                  Subtotal:{" "}
+                                                  {(item.quantity * item.unitPrice).toFixed(2)}
+                                             </div>
+                                        </div>
+                                   ))}
+                              </div>
+
+                              {/* Order Total */}
+                              <div className="flex justify-between border-t pt-4">
+                                   <span className="font-semibold">
+                                        Order Total
+                                   </span>
+
+                                   <span className="text-lg font-bold">
+                                        {orderTotal.toFixed(2)}
+                                   </span>
+                              </div>
+                         </div>
+
+                         <DialogFooter className="flex-col sm:flex-row gap-2">
+                              <Button
+                                   variant="outline"
+                                   onClick={() => handleCreateOrder("draft")}
+                              >
+                                   Save as Draft
+                              </Button>
+
+                              <Button
+                                   onClick={() => handleCreateOrder("submitted")}
+                              >
+                                   Submit Order
+                              </Button>
+                         </DialogFooter>
+                    </DialogContent>
+               </Dialog>
           </div>
      )
 }
