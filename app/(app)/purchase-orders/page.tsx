@@ -46,11 +46,11 @@ import { Plus, Trash2, Eye } from "lucide-react"
 
 export default function PurchaseOrdersPage() {
      const [purchaseOrderList, setPurchaseOrderList] =
-          useState<PurchaseOrder[]>(mockPurchaseOrders)
+          useState<PurchaseOrder[]>([...mockPurchaseOrders])
 
      const [dialogOpen, setDialogOpen] = useState(false)
 
-     // stores the purchase order currently being viewed
+     // Stores the purchase order currently being viewed
      const [selectedOrder, setSelectedOrder] =
           useState<PurchaseOrder | null>(null)
 
@@ -64,6 +64,7 @@ export default function PurchaseOrdersPage() {
                medicineId: "",
                quantity: 1,
                unitPrice: 0,
+               receivedQuantity: 0,
           },
      ])
 
@@ -71,7 +72,7 @@ export default function PurchaseOrdersPage() {
           (supplier) => supplier.status === "active"
      )
 
-     // calculate the total value of an order
+     // Calculate the total value of an order
      function calculateTotal(orderItems: PurchaseOrderItem[]) {
           return orderItems.reduce(
                (sum, item) => sum + item.quantity * item.unitPrice,
@@ -81,7 +82,7 @@ export default function PurchaseOrdersPage() {
 
      const orderTotal = calculateTotal(items)
 
-     // add another medicine row
+     // Add another medicine row
      function addMedicineRow() {
           setItems([
                ...items,
@@ -89,11 +90,12 @@ export default function PurchaseOrdersPage() {
                     medicineId: "",
                     quantity: 1,
                     unitPrice: 0,
+                    receivedQuantity: 0,
                },
           ])
      }
 
-     // update a medicine row
+     // Update a medicine row
      function updateItem(
           index: number,
           field: keyof PurchaseOrderItem,
@@ -126,12 +128,12 @@ export default function PurchaseOrdersPage() {
           setItems(updatedItems)
      }
 
-     // remove a medicine row
+     // Remove a medicine row
      function removeMedicineRow(index: number) {
           setItems(items.filter((_, i) => i !== index))
      }
 
-     // reset the form
+     // Reset the form
      function resetForm() {
           setSupplierId("")
           setExpectedDeliveryDate("")
@@ -140,11 +142,12 @@ export default function PurchaseOrdersPage() {
                     medicineId: "",
                     quantity: 1,
                     unitPrice: 0,
+                    receivedQuantity: 0,
                },
           ])
      }
 
-     // create a purchase order
+     // Create a purchase order
      function handleCreateOrder(status: "draft" | "submitted") {
           const validItems = items.filter(
                (item) =>
@@ -170,11 +173,11 @@ export default function PurchaseOrdersPage() {
                return
           }
 
-          // generate the next purchase order ID
+          // Generate the next purchase order ID
           const nextNumber =
                Math.max(
                     0,
-                    ...purchaseOrderList.map((order) =>
+                    ...mockPurchaseOrders.map((order) =>
                          Number(order.id.replace("PO-", "")) || 0
                     )
                ) + 1
@@ -185,19 +188,23 @@ export default function PurchaseOrdersPage() {
                orderDate: new Date().toLocaleDateString("en-CA"),
                expectedDeliveryDate,
                status,
-               items: validItems,
+               items: validItems.map((item) => ({
+                    ...item,
+                    receivedQuantity: 0,
+               })),
           }
 
-          setPurchaseOrderList((previousOrders) => [
-               newOrder,
-               ...previousOrders,
-          ])
+          // Add the order to the shared mock data
+          mockPurchaseOrders.unshift(newOrder)
+
+          // Update the page so the new order appears immediately
+          setPurchaseOrderList([...mockPurchaseOrders])
 
           resetForm()
           setDialogOpen(false)
      }
 
-     // choose a badge style based on order status
+     // Choose a badge style based on order status
      function getStatusVariant(status: string) {
           switch (status) {
                case "submitted":
@@ -213,7 +220,7 @@ export default function PurchaseOrdersPage() {
           }
      }
 
-     // make status easier to read
+     // Make status easier to read
      function formatStatus(status: string) {
           return status
                .split("_")
@@ -221,7 +228,7 @@ export default function PurchaseOrdersPage() {
                .join(" ")
      }
 
-     // add supplier names and totals to the orders
+     // Add supplier names and totals to the orders
      const ordersWithDetails = purchaseOrderList.map((order) => {
           const supplier = suppliers.find(
                (s) => s.id === order.supplierId
@@ -236,7 +243,7 @@ export default function PurchaseOrdersPage() {
           }
      })
 
-     // find the supplier of the selected order
+     // Find the supplier of the selected order
      const selectedSupplier = selectedOrder
           ? suppliers.find(
                (supplier) => supplier.id === selectedOrder.supplierId

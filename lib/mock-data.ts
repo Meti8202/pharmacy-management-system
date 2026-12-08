@@ -73,6 +73,7 @@ export interface PurchaseOrderItem {
      medicineId: string
      quantity: number
      unitPrice: number
+     receivedQuantity: number
 }
 
 export interface PurchaseOrder {
@@ -96,11 +97,13 @@ export const purchaseOrders: PurchaseOrder[] = [
                     medicineId: "MED-001",
                     quantity: 200,
                     unitPrice: 45.00,
+                    receivedQuantity: 0,
                },
                {
                     medicineId: "MED-002",
                     quantity: 300,
                     unitPrice: 12.00,
+                    receivedQuantity: 0,
                },
           ],
      },
@@ -115,16 +118,17 @@ export const purchaseOrders: PurchaseOrder[] = [
                     medicineId: "MED-003",
                     quantity: 100,
                     unitPrice: 85.00,
+                    receivedQuantity: 0,
                },
                {
                     medicineId: "MED-005",
                     quantity: 150,
                     unitPrice: 15.00,
+                    receivedQuantity: 0,
                },
           ],
      },
 ]
-
 
 export const medicines: Medicine[] = [
      {
