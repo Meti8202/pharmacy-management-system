@@ -84,6 +84,46 @@ export interface PurchaseOrder {
      items: PurchaseOrderItem[]
 }
 
+export const purchaseOrders: PurchaseOrder[] = [
+     {
+          id: "PO-001",
+          supplierId: "SUP-001",
+          orderDate: "2026-12-01",
+          expectedDeliveryDate: "2026-12-10",
+          status: "submitted",
+          items: [
+               {
+                    medicineId: "MED-001",
+                    quantity: 200,
+                    unitPrice: 45.00,
+               },
+               {
+                    medicineId: "MED-002",
+                    quantity: 300,
+                    unitPrice: 12.00,
+               },
+          ],
+     },
+     {
+          id: "PO-002",
+          supplierId: "SUP-002",
+          orderDate: "2026-12-05",
+          expectedDeliveryDate: "2026-12-15",
+          status: "draft",
+          items: [
+               {
+                    medicineId: "MED-003",
+                    quantity: 100,
+                    unitPrice: 85.00,
+               },
+               {
+                    medicineId: "MED-005",
+                    quantity: 150,
+                    unitPrice: 15.00,
+               },
+          ],
+     },
+]
 
 
 export const medicines: Medicine[] = [
