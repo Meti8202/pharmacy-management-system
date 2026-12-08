@@ -69,6 +69,21 @@ export const suppliers: Supplier[] = [
 ]
 
 
+export interface PurchaseOrderItem {
+     medicineId: string
+     quantity: number
+     unitPrice: number
+}
+
+export interface PurchaseOrder {
+     id: string
+     supplierId: string
+     orderDate: string
+     expectedDeliveryDate: string
+     status: "draft" | "submitted" | "partially_received" | "received" | "cancelled"
+     items: PurchaseOrderItem[]
+}
+
 
 
 export const medicines: Medicine[] = [
