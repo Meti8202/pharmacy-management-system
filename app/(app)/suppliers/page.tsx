@@ -1,12 +1,19 @@
+
 "use client"
 
 import { useState } from "react"
 import { Search, Plus } from "lucide-react"
 
-import { suppliers } from "@/lib/mock-data"
+import {
+     suppliers as mockSuppliers,
+     type Supplier,
+} from "@/lib/mock-data"
+
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
+
 import {
      Card,
      CardContent,
@@ -14,6 +21,7 @@ import {
      CardHeader,
      CardTitle,
 } from "@/components/ui/card"
+
 import {
      Table,
      TableBody,
@@ -23,10 +31,30 @@ import {
      TableRow,
 } from "@/components/ui/table"
 
-export default function SuppliersPage() {
-     const [searchTerm, setSearchTerm] = useState("")
+import {
+     Dialog,
+     DialogContent,
+     DialogDescription,
+     DialogFooter,
+     DialogHeader,
+     DialogTitle,
+} from "@/components/ui/dialog"
 
-     const filteredSuppliers = suppliers.filter((supplier) =>
+const emptyForm = {
+     name: "",
+     contactPerson: "",
+     phone: "",
+     email: "",
+     address: "",
+}
+
+export default function SuppliersPage() {
+     const [supplierList, setSupplierList] = useState<Supplier[]>(mockSuppliers)
+     const [searchTerm, setSearchTerm] = useState("")
+     const [dialogOpen, setDialogOpen] = useState(false)
+     const [form, setForm] = useState(emptyForm)
+
+     const filteredSuppliers = supplierList.filter((supplier) =>
           [
                supplier.name,
                supplier.contactPerson,
@@ -36,6 +64,25 @@ export default function SuppliersPage() {
                value.toLowerCase().includes(searchTerm.toLowerCase())
           )
      )
+
+     function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+          event.preventDefault()
+
+          const highestId = supplierList.reduce((highest, supplier) => {
+               const number = Number(supplier.id.replace("SUP-", ""))
+               return Math.max(highest, number)
+          }, 0)
+
+          const newSupplier: Supplier = {
+               id: `SUP-${String(highestId + 1).padStart(3, "0")}`,
+               ...form,
+               status: "active",
+          }
+
+          setSupplierList((current) => [...current, newSupplier])
+          setForm(emptyForm)
+          setDialogOpen(false)
+     }
 
      return (
           <div className="space-y-6">
@@ -49,7 +96,7 @@ export default function SuppliersPage() {
                          </p>
                     </div>
 
-                    <Button>
+                    <Button onClick={() => setDialogOpen(true)}>
                          <Plus className="mr-2 h-4 w-4" />
                          Add Supplier
                     </Button>
@@ -79,6 +126,7 @@ export default function SuppliersPage() {
                          <Table>
                               <TableHeader>
                                    <TableRow>
+                                        <TableHead>Supplier ID</TableHead>
                                         <TableHead>Supplier</TableHead>
                                         <TableHead>Contact Person</TableHead>
                                         <TableHead>Phone</TableHead>
@@ -92,6 +140,9 @@ export default function SuppliersPage() {
                                    {filteredSuppliers.length > 0 ? (
                                         filteredSuppliers.map((supplier) => (
                                              <TableRow key={supplier.id}>
+                                                  <TableCell className="font-medium">
+                                                       {supplier.id}
+                                                  </TableCell>
                                                   <TableCell className="font-medium">
                                                        {supplier.name}
                                                   </TableCell>
@@ -123,7 +174,7 @@ export default function SuppliersPage() {
                                    ) : (
                                         <TableRow>
                                              <TableCell
-                                                  colSpan={6}
+                                                  colSpan={7}
                                                   className="h-24 text-center text-muted-foreground"
                                              >
                                                   No suppliers found.
@@ -134,6 +185,99 @@ export default function SuppliersPage() {
                          </Table>
                     </CardContent>
                </Card>
+
+               <Dialog open={dialogOpen} onOpenChange={setDialogOpen} >
+                    <DialogContent className="bg-background">
+                         <DialogHeader>
+                              <DialogTitle>Add New Supplier</DialogTitle>
+                              <DialogDescription>
+                                   Enter the supplier's contact information below.
+                              </DialogDescription>
+                         </DialogHeader>
+
+                         <form onSubmit={handleSubmit} className="space-y-4">
+                              <div className="space-y-2">
+                                   <Label htmlFor="name">Supplier Name</Label>
+                                   <Input
+                                        id="name"
+                                        value={form.name}
+                                        onChange={(event) =>
+                                             setForm({ ...form, name: event.target.value })
+                                        }
+                                        placeholder="Enter supplier name"
+                                        required
+                                   />
+                              </div>
+
+                              <div className="space-y-2">
+                                   <Label htmlFor="contactPerson">Contact Person</Label>
+                                   <Input
+                                        id="contactPerson"
+                                        value={form.contactPerson}
+                                        onChange={(event) =>
+                                             setForm({ ...form, contactPerson: event.target.value })
+                                        }
+                                        placeholder="Enter contact person's name"
+                                        required
+                                   />
+                              </div>
+
+                              <div className="space-y-2">
+                                   <Label htmlFor="phone">Phone Number</Label>
+                                   <Input
+                                        id="phone"
+                                        type="tel"
+                                        value={form.phone}
+                                        onChange={(event) =>
+                                             setForm({ ...form, phone: event.target.value })
+                                        }
+                                        placeholder="Enter phone number"
+                                        required
+                                   />
+                              </div>
+
+                              <div className="space-y-2">
+                                   <Label htmlFor="email">Email Address</Label>
+                                   <Input
+                                        id="email"
+                                        type="email"
+                                        value={form.email}
+                                        onChange={(event) =>
+                                             setForm({ ...form, email: event.target.value })
+                                        }
+                                        placeholder="Enter email address"
+                                        required
+                                   />
+                              </div>
+
+                              <div className="space-y-2">
+                                   <Label htmlFor="address">Address</Label>
+                                   <Input
+                                        id="address"
+                                        value={form.address}
+                                        onChange={(event) =>
+                                             setForm({ ...form, address: event.target.value })
+                                        }
+                                        placeholder="Enter supplier address"
+                                        required
+                                   />
+                              </div>
+
+                              <DialogFooter>
+                                   <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setDialogOpen(false)}
+                                   >
+                                        Cancel
+                                   </Button>
+                                   <Button type="submit">
+                                        Save Supplier
+                                   </Button>
+                              </DialogFooter>
+                         </form>
+                    </DialogContent>
+               </Dialog>
           </div>
      )
 }
