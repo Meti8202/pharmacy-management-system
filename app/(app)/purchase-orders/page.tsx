@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState } from "react"
@@ -41,13 +42,17 @@ import {
      type PurchaseOrderItem,
 } from "@/lib/mock-data"
 
-import { Plus, Trash2 } from "lucide-react"
+import { Plus, Trash2, Eye } from "lucide-react"
 
 export default function PurchaseOrdersPage() {
      const [purchaseOrderList, setPurchaseOrderList] =
           useState<PurchaseOrder[]>(mockPurchaseOrders)
 
      const [dialogOpen, setDialogOpen] = useState(false)
+
+     // stores the purchase order currently being viewed
+     const [selectedOrder, setSelectedOrder] =
+          useState<PurchaseOrder | null>(null)
 
      const [supplierId, setSupplierId] = useState("")
 
@@ -231,6 +236,13 @@ export default function PurchaseOrdersPage() {
           }
      })
 
+     // find the supplier of the selected order
+     const selectedSupplier = selectedOrder
+          ? suppliers.find(
+               (supplier) => supplier.id === selectedOrder.supplierId
+          )
+          : undefined
+
      return (
           <div className="space-y-6">
                <p className="text-muted-foreground">
@@ -286,6 +298,10 @@ export default function PurchaseOrdersPage() {
                                              <TableHead className="font-semibold text-center">
                                                   Status
                                              </TableHead>
+
+                                             <TableHead className="font-semibold text-center">
+                                                  Actions
+                                             </TableHead>
                                         </TableRow>
                                    </TableHeader>
 
@@ -293,7 +309,7 @@ export default function PurchaseOrdersPage() {
                                         {ordersWithDetails.length === 0 ? (
                                              <TableRow>
                                                   <TableCell
-                                                       colSpan={7}
+                                                       colSpan={8}
                                                        className="py-8 text-center text-muted-foreground"
                                                   >
                                                        No purchase orders found.
@@ -339,6 +355,19 @@ export default function PurchaseOrdersPage() {
                                                             >
                                                                  {formatStatus(order.status)}
                                                             </Badge>
+                                                       </TableCell>
+
+                                                       <TableCell className="text-center">
+                                                            <Button
+                                                                 variant="outline"
+                                                                 size="sm"
+                                                                 onClick={() =>
+                                                                      setSelectedOrder(order)
+                                                                 }
+                                                            >
+                                                                 <Eye className="mr-2 h-4 w-4" />
+                                                                 View
+                                                            </Button>
                                                        </TableCell>
                                                   </TableRow>
                                              ))
@@ -545,6 +574,173 @@ export default function PurchaseOrdersPage() {
                                    onClick={() => handleCreateOrder("submitted")}
                               >
                                    Submit Order
+                              </Button>
+                         </DialogFooter>
+                    </DialogContent>
+               </Dialog>
+
+               {/* Purchase Order Details Dialog */}
+               <Dialog
+                    open={selectedOrder !== null}
+                    onOpenChange={(open) => {
+                         if (!open) {
+                              setSelectedOrder(null)
+                         }
+                    }}
+               >
+                    <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto bg-background">
+                         <DialogHeader>
+                              <DialogTitle>
+                                   Purchase Order Details
+                              </DialogTitle>
+
+                              <DialogDescription>
+                                   View the information and medicines included in this purchase order.
+                              </DialogDescription>
+                         </DialogHeader>
+
+                         {selectedOrder && (
+                              <div className="space-y-6">
+                                   {/* Order Information */}
+                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                             <p className="text-sm text-muted-foreground">
+                                                  Order ID
+                                             </p>
+                                             <p className="font-medium font-mono">
+                                                  {selectedOrder.id}
+                                             </p>
+                                        </div>
+
+                                        <div>
+                                             <p className="text-sm text-muted-foreground">
+                                                  Supplier
+                                             </p>
+                                             <p className="font-medium">
+                                                  {selectedSupplier?.name ?? "Unknown supplier"}
+                                             </p>
+                                        </div>
+
+                                        <div>
+                                             <p className="text-sm text-muted-foreground">
+                                                  Order Date
+                                             </p>
+                                             <p className="font-medium">
+                                                  {selectedOrder.orderDate}
+                                             </p>
+                                        </div>
+
+                                        <div>
+                                             <p className="text-sm text-muted-foreground">
+                                                  Expected Delivery Date
+                                             </p>
+                                             <p className="font-medium">
+                                                  {selectedOrder.expectedDeliveryDate}
+                                             </p>
+                                        </div>
+
+                                        <div>
+                                             <p className="text-sm text-muted-foreground">
+                                                  Status
+                                             </p>
+                                             <Badge
+                                                  variant={
+                                                       getStatusVariant(selectedOrder.status) as
+                                                       | "default"
+                                                       | "success"
+                                                       | "warning"
+                                                       | "destructive"
+                                                       | "secondary"
+                                                  }
+                                             >
+                                                  {formatStatus(selectedOrder.status)}
+                                             </Badge>
+                                        </div>
+                                   </div>
+
+                                   {/* Ordered Medicines */}
+                                   <div className="space-y-3">
+                                        <h3 className="font-semibold">
+                                             Ordered Medicines
+                                        </h3>
+
+                                        <div className="rounded-md border">
+                                             <Table>
+                                                  <TableHeader>
+                                                       <TableRow className="bg-muted/50">
+                                                            <TableHead>
+                                                                 Medicine
+                                                            </TableHead>
+
+                                                            <TableHead className="text-center">
+                                                                 Quantity
+                                                            </TableHead>
+
+                                                            <TableHead className="text-right">
+                                                                 Unit Price
+                                                            </TableHead>
+
+                                                            <TableHead className="text-right">
+                                                                 Subtotal
+                                                            </TableHead>
+                                                       </TableRow>
+                                                  </TableHeader>
+
+                                                  <TableBody>
+                                                       {selectedOrder.items.map((item, index) => {
+                                                            const medicine = medicines.find(
+                                                                 (m) => m.id === item.medicineId
+                                                            )
+
+                                                            return (
+                                                                 <TableRow key={`${item.medicineId}-${index}`}>
+                                                                      <TableCell>
+                                                                           <div className="font-medium">
+                                                                                {medicine?.brandName ?? "Unknown medicine"}
+                                                                           </div>
+                                                                           <div className="text-xs text-muted-foreground">
+                                                                                {item.medicineId}
+                                                                           </div>
+                                                                      </TableCell>
+
+                                                                      <TableCell className="text-center">
+                                                                           {item.quantity}
+                                                                      </TableCell>
+
+                                                                      <TableCell className="text-right">
+                                                                           {item.unitPrice.toFixed(2)}
+                                                                      </TableCell>
+
+                                                                      <TableCell className="text-right font-medium">
+                                                                           {(item.quantity * item.unitPrice).toFixed(2)}
+                                                                      </TableCell>
+                                                                 </TableRow>
+                                                            )
+                                                       })}
+                                                  </TableBody>
+                                             </Table>
+                                        </div>
+                                   </div>
+
+                                   {/* Order Total */}
+                                   <div className="flex justify-between border-t pt-4">
+                                        <span className="font-semibold">
+                                             Total Amount
+                                        </span>
+
+                                        <span className="text-lg font-bold">
+                                             {calculateTotal(selectedOrder.items).toFixed(2)}
+                                        </span>
+                                   </div>
+                              </div>
+                         )}
+
+                         <DialogFooter>
+                              <Button
+                                   variant="outline"
+                                   onClick={() => setSelectedOrder(null)}
+                              >
+                                   Close
                               </Button>
                          </DialogFooter>
                     </DialogContent>
