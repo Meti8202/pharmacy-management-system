@@ -1,7 +1,6 @@
-
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
      Minus,
      Plus,
@@ -9,12 +8,26 @@ import {
      ShoppingCart,
      Trash2,
      Package,
+     CreditCard,
+     CheckCircle2,
+     X,
 } from "lucide-react"
 
-import { medicines, batches, type Medicine, type Batch } from "@/lib/mock-data"
+import {
+     medicines,
+     batches,
+     sales,
+     type Medicine,
+     type Batch,
+     type Sale,
+     type SaleItem,
+     type PaymentMethod,
+} from "@/lib/mock-data"
+
 import {
      getAvailableBatches,
      getAvailableStock,
+     getEffectiveBatchStatus,
      sortBatchesByFEFO,
 } from "@/lib/inventory-utils"
 
@@ -51,6 +64,17 @@ function formatDate(date: string): string {
      return new Date(`${date}T00:00:00`).toLocaleDateString()
 }
 
+function getNextSaleId(): string {
+     const highestNumber = sales.reduce((highest, sale) => {
+          const match = sale.id.match(/^SALE-(\d+)$/)
+          const number = match ? Number(match[1]) : 0
+
+          return Math.max(highest, number)
+     }, 0)
+
+     return `SALE-${String(highestNumber + 1).padStart(3, "0")}`
+}
+
 export default function PointOfSalePage() {
      const [searchTerm, setSearchTerm] = useState("")
      const [cart, setCart] = useState<CartItem[]>([])
@@ -59,9 +83,21 @@ export default function PointOfSalePage() {
      >({})
      const [today, setToday] = useState<Date | null>(null)
 
-     // Calculate today's date after the component mounts.
-     // This avoids the Next.js prerender error caused by new Date()
-     // during the initial render.
+     // checkout state
+     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
+     const [paymentMethod, setPaymentMethod] =
+          useState<PaymentMethod>("cash")
+     const [amountPaid, setAmountPaid] = useState("")
+     const [checkoutError, setCheckoutError] = useState("")
+     const [isProcessing, setIsProcessing] = useState(false)
+     const [saleSuccess, setSaleSuccess] = useState<{
+          saleId: string
+          change: number
+     } | null>(null)
+
+     // prevent duplicate processing from repeated clicks
+     const processingRef = useRef(false)
+
      useEffect(() => {
           setToday(getToday())
      }, [])
@@ -114,8 +150,18 @@ export default function PointOfSalePage() {
      }, [cart])
 
      const cartItemCount = useMemo(() => {
-          return cart.reduce((total, item) => total + item.quantity, 0)
+          return cart.reduce(
+               (total, item) => total + item.quantity,
+               0
+          )
      }, [cart])
+
+     const parsedAmountPaid = Number(amountPaid)
+
+     const changeAmount =
+          Number.isFinite(parsedAmountPaid)
+               ? Math.max(0, parsedAmountPaid - cartTotal)
+               : 0
 
      function handleBatchChange(
           medicineId: string,
@@ -238,6 +284,146 @@ export default function PointOfSalePage() {
           return medicine?.brandName || "Unknown medicine"
      }
 
+     function handleOpenCheckout() {
+          if (cart.length === 0) return
+
+          setAmountPaid("")
+          setCheckoutError("")
+          setPaymentMethod("cash")
+          setIsCheckoutOpen(true)
+     }
+
+     function handleCloseCheckout() {
+          if (isProcessing) return
+
+          setIsCheckoutOpen(false)
+          setCheckoutError("")
+     }
+
+     function handleConfirmSale() {
+          if (!today || processingRef.current) return
+
+          setCheckoutError("")
+
+          if (cart.length === 0) {
+               setCheckoutError("Your cart is empty.")
+               return
+          }
+
+          const paid = Number(amountPaid)
+
+          if (!amountPaid.trim() || !Number.isFinite(paid) || paid < 0) {
+               setCheckoutError("Enter a valid payment amount.")
+               return
+          }
+
+          if (paid < cartTotal) {
+               setCheckoutError("The amount paid is less than the total.")
+               return
+          }
+
+          processingRef.current = true
+          setIsProcessing(true)
+
+          try {
+               // validate every cart item before changing stock
+               const validatedItems = cart.map((item) => {
+                    const medicineBatches = batches[item.medicineId] || []
+
+                    const selectedBatch = medicineBatches.find(
+                         (batch) => batch.batchNumber === item.batchNumber
+                    )
+
+                    if (!selectedBatch) {
+                         throw new Error(
+                              `Batch ${item.batchNumber} could not be found.`
+                         )
+                    }
+
+                    const batchStatus = getEffectiveBatchStatus(
+                         selectedBatch,
+                         today
+                    )
+
+                    if (batchStatus === "expired" || batchStatus === "empty") {
+                         throw new Error(
+                              `Batch ${item.batchNumber} is expired or unavailable.`
+                         )
+                    }
+
+                    if (selectedBatch.quantity < item.quantity) {
+                         throw new Error(
+                              `Insufficient stock for ${getMedicineName(item.medicineId)}. Available: ${selectedBatch.quantity}.`
+                         )
+                    }
+
+                    if (item.quantity <= 0 || !Number.isInteger(item.quantity)) {
+                         throw new Error("Invalid item quantity.")
+                    }
+
+                    return {
+                         item,
+                         batch: selectedBatch,
+                    }
+               })
+
+               // all items passed validation so it deducts stock from the exact selected batches.
+               validatedItems.forEach(({ item, batch }) => {
+                    batch.quantity -= item.quantity
+
+                    if (batch.quantity === 0) {
+                         batch.status = "empty"
+                    }
+               })
+
+               // prepare the completed sale record
+               const saleItems: SaleItem[] = cart.map((item) => ({
+                    medicineId: item.medicineId,
+                    batchNumber: item.batchNumber,
+                    quantity: item.quantity,
+                    unitPrice: item.unitPrice,
+                    subtotal: item.quantity * item.unitPrice,
+               }))
+
+               const newSale: Sale = {
+                    id: getNextSaleId(),
+                    saleDate: new Date().toISOString(),
+                    items: saleItems,
+                    subtotal: cartTotal,
+                    discount: 0,
+                    total: cartTotal,
+                    paymentMethod,
+                    amountPaid: paid,
+                    change: paid - cartTotal,
+                    status: "completed",
+               }
+
+               // save the completed sale
+               sales.unshift(newSale)
+
+               // clear the cart and close checkout
+               setCart([])
+               setIsCheckoutOpen(false)
+               setAmountPaid("")
+               setCheckoutError("")
+
+               setSaleSuccess({
+                    saleId: newSale.id,
+                    change: newSale.change,
+               })
+          } catch (error) {
+               const message =
+                    error instanceof Error
+                         ? error.message
+                         : "Something went wrong while processing the sale."
+
+               setCheckoutError(message)
+          } finally {
+               processingRef.current = false
+               setIsProcessing(false)
+          }
+     }
+
      if (!today) {
           return (
                <div className="flex min-h-100 items-center justify-center">
@@ -250,7 +436,36 @@ export default function PointOfSalePage() {
 
      return (
           <div className="space-y-6">
-               {/* Page heading */}
+               {saleSuccess && (
+                    <div
+                         role="status"
+                         className="flex items-start justify-between gap-4 rounded-lg border border-green-200 bg-green-50 p-4 text-green-900 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300"
+                    >
+                         <div className="flex items-start gap-3">
+                              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+                              <div>
+                                   <p className="font-semibold">
+                                        Sale completed successfully!
+                                   </p>
+                                   <p className="mt-1 text-sm">
+                                        Sale #{saleSuccess.saleId} has been recorded.
+                                   </p>
+                                   <p className="text-sm">
+                                        Change returned: {formatCurrency(saleSuccess.change)}
+                                   </p>
+                              </div>
+                         </div>
+                         <button
+                              type="button"
+                              onClick={() => setSaleSuccess(null)}
+                              aria-label="Dismiss notification"
+                              className="rounded p-1 text-green-800 hover:bg-green-100 dark:text-green-300 dark:hover:bg-green-900/40"
+                         >
+                              <X className="h-4 w-4" />
+                         </button>
+                    </div>
+               )}
+
                <div>
                     <h1 className="text-2xl font-bold tracking-tight">
                          Point of Sale
@@ -260,7 +475,6 @@ export default function PointOfSalePage() {
                     </p>
                </div>
 
-               {/* Main layout */}
                <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
                     {/* Medicine selection */}
                     <div className="space-y-4 xl:col-span-2">
@@ -271,9 +485,7 @@ export default function PointOfSalePage() {
                                    type="text"
                                    placeholder="Search by medicine name, generic name, or barcode..."
                                    value={searchTerm}
-                                   onChange={(event) =>
-                                        setSearchTerm(event.target.value)
-                                   }
+                                   onChange={(event) => setSearchTerm(event.target.value)}
                                    className="h-11 w-full rounded-md border bg-background pl-10 pr-4 text-sm outline-none focus:ring-2 focus:ring-ring"
                               />
                          </div>
@@ -408,10 +620,7 @@ export default function PointOfSalePage() {
                          <div className="flex items-center justify-between border-b p-4">
                               <div className="flex items-center gap-2">
                                    <ShoppingCart className="h-5 w-5" />
-
-                                   <h2 className="font-semibold">
-                                        Sales Cart
-                                   </h2>
+                                   <h2 className="font-semibold">Sales Cart</h2>
                               </div>
 
                               <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
@@ -434,12 +643,7 @@ export default function PointOfSalePage() {
                                    </div>
                               ) : (
                                    cart.map((item) => {
-                                        const medicine = medicines.find(
-                                             (med) => med.id === item.medicineId
-                                        )
-
-                                        const subtotal =
-                                             item.quantity * item.unitPrice
+                                        const subtotal = item.quantity * item.unitPrice
 
                                         return (
                                              <div
@@ -469,7 +673,7 @@ export default function PointOfSalePage() {
                                                                       item.batchNumber
                                                                  )
                                                             }
-                                                            aria-label={`Remove ${medicine?.brandName || "medicine"} from cart`}
+                                                            aria-label="Remove item from cart"
                                                             className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-destructive"
                                                        >
                                                             <Trash2 className="h-4 w-4" />
@@ -489,7 +693,7 @@ export default function PointOfSalePage() {
                                                                  }
                                                                  disabled={item.quantity <= 1}
                                                                  aria-label="Decrease quantity"
-                                                                 className="flex h-8 w-8 items-center justify-center rounded-md border disabled:cursor-not-allowed disabled:opacity-40"
+                                                                 className="flex h-8 w-8 items-center justify-center rounded-md border disabled:opacity-40"
                                                             >
                                                                  <Minus className="h-3 w-3" />
                                                             </button>
@@ -524,7 +728,6 @@ export default function PointOfSalePage() {
                               )}
                          </div>
 
-                         {/* Cart total */}
                          <div className="space-y-3 border-t p-4">
                               <div className="flex items-center justify-between text-sm">
                                    <span className="text-muted-foreground">
@@ -536,25 +739,157 @@ export default function PointOfSalePage() {
 
                               <div className="flex items-center justify-between text-lg font-bold">
                                    <span>Total</span>
-
                                    <span>{formatCurrency(cartTotal)}</span>
                               </div>
 
                               <button
                                    type="button"
+                                   onClick={handleOpenCheckout}
                                    disabled={cart.length === 0}
-                                   className="h-11 w-full rounded-md bg-primary font-medium text-primary-foreground opacity-50"
-                                   title="Checkout and payment will be implemented next"
+                                   className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                               >
-                                   Checkout (Coming soon)
+                                   <CreditCard className="h-4 w-4" />
+                                   Proceed to checkout
                               </button>
-
-                              <p className="text-center text-xs text-muted-foreground">
-                                   Payment and stock deduction are not implemented yet.
-                              </p>
                          </div>
                     </div>
                </div>
+
+               {/* Checkout dialog */}
+               {isCheckoutOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                         <div
+                              role="dialog"
+                              aria-modal="true"
+                              aria-labelledby="checkout-title"
+                              className="w-full max-w-md space-y-5 rounded-lg border bg-background p-6 shadow-xl"
+                         >
+                              <div className="flex items-center justify-between">
+                                   <div>
+                                        <h2
+                                             id="checkout-title"
+                                             className="text-xl font-bold"
+                                        >
+                                             Complete Payment
+                                        </h2>
+
+                                        <p className="text-sm text-muted-foreground">
+                                             Review the sale and record payment.
+                                        </p>
+                                   </div>
+
+                                   <button
+                                        type="button"
+                                        onClick={handleCloseCheckout}
+                                        disabled={isProcessing}
+                                        aria-label="Close checkout"
+                                        className="rounded-md p-2 hover:bg-muted disabled:opacity-50"
+                                   >
+                                        <X className="h-5 w-5" />
+                                   </button>
+                              </div>
+
+                              <div className="rounded-lg bg-muted p-4">
+                                   <div className="flex items-center justify-between text-sm">
+                                        <span className="text-muted-foreground">
+                                             Items
+                                        </span>
+
+                                        <span>{cartItemCount}</span>
+                                   </div>
+
+                                   <div className="mt-3 flex items-center justify-between text-lg font-bold">
+                                        <span>Total to pay</span>
+
+                                        <span>{formatCurrency(cartTotal)}</span>
+                                   </div>
+                              </div>
+
+                              <div className="space-y-2">
+                                   <label
+                                        htmlFor="payment-method"
+                                        className="text-sm font-medium"
+                                   >
+                                        Payment method
+                                   </label>
+
+                                   <select
+                                        id="payment-method"
+                                        value={paymentMethod}
+                                        onChange={(event) =>
+                                             setPaymentMethod(event.target.value as PaymentMethod)
+                                        }
+                                        className="h-11 w-full rounded-md border bg-background px-3 text-sm"
+                                   >
+                                        <option value="cash">Cash</option>
+                                        <option value="card">Card</option>
+                                        <option value="mobile_money">Mobile money</option>
+                                   </select>
+                              </div>
+
+                              <div className="space-y-2">
+                                   <label
+                                        htmlFor="amount-paid"
+                                        className="text-sm font-medium"
+                                   >
+                                        Amount paid (ETB)
+                                   </label>
+
+                                   <input
+                                        id="amount-paid"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={amountPaid}
+                                        onChange={(event) =>
+                                             setAmountPaid(event.target.value)
+                                        }
+                                        placeholder="Enter amount received"
+                                        className="h-11 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                                   />
+                              </div>
+
+                              <div className="flex items-center justify-between rounded-md border p-3">
+                                   <span className="text-sm text-muted-foreground">
+                                        Change
+                                   </span>
+
+                                   <span className="font-semibold">
+                                        {formatCurrency(changeAmount)}
+                                   </span>
+                              </div>
+
+                              {checkoutError && (
+                                   <p
+                                        role="alert"
+                                        className="rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+                                   >
+                                        {checkoutError}
+                                   </p>
+                              )}
+
+                              <div className="flex gap-3">
+                                   <button
+                                        type="button"
+                                        onClick={handleCloseCheckout}
+                                        disabled={isProcessing}
+                                        className="h-11 flex-1 rounded-md border font-medium hover:bg-muted disabled:opacity-50"
+                                   >
+                                        Cancel
+                                   </button>
+
+                                   <button
+                                        type="button"
+                                        onClick={handleConfirmSale}
+                                        disabled={isProcessing || cart.length === 0}
+                                        className="h-11 flex-1 rounded-md bg-primary font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                                   >
+                                        {isProcessing ? "Processing..." : "Confirm Sale"}
+                                   </button>
+                              </div>
+                         </div>
+                    </div>
+               )}
           </div>
      )
 }

@@ -130,6 +130,33 @@ export const purchaseOrders: PurchaseOrder[] = [
      },
 ]
 
+
+
+
+export type PaymentMethod = "cash" | "card" | "mobile_money"
+
+export interface SaleItem {
+     medicineId: string
+     batchNumber: string
+     quantity: number
+     unitPrice: number
+     subtotal: number
+}
+
+export interface Sale {
+     id: string
+     saleDate: string
+     items: SaleItem[]
+     subtotal: number
+     discount: number
+     total: number
+     paymentMethod: PaymentMethod
+     amountPaid: number
+     change: number
+     status: "completed"
+}
+
+
 export const medicines: Medicine[] = [
      {
           id: "MED-001",
@@ -368,3 +395,6 @@ export function getMedicineById(id: string): Medicine | undefined {
 export function getBatchesByMedicineId(medicineId: string): Batch[] {
      return batches[medicineId] || []
 }
+
+
+export const sales: Sale[] = []
