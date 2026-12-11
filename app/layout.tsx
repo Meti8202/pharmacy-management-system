@@ -30,13 +30,21 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-slate-50 text-slate-900">
+      <body className="min-h-full bg-[#f5f6f8] text-slate-900">
         <PharmacyProvider>
           <div className="flex min-h-screen flex-col md:flex-row">
-            <Suspense fallback={<div className="md:w-64" />}>
+            <Suspense
+              fallback={
+                <div className="hidden bg-slate-900 md:block md:w-72" />
+              }
+            >
               <Sidebar />
             </Suspense>
-            <main className="flex-1 p-6 md:p-8">{children}</main>
+            <main className="min-w-0 flex-1">
+              <div className="mx-auto w-full max-w-7xl px-5 py-7 md:px-9 md:py-10">
+                {children}
+              </div>
+            </main>
           </div>
         </PharmacyProvider>
       </body>

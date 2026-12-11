@@ -135,8 +135,8 @@ export default function PurchasesPage() {
               </Field>
             </div>
 
-            <div className="rounded-lg border border-slate-200">
-              <table className="w-full text-sm">
+            <div className="overflow-hidden rounded-xl border border-slate-200">
+              <table className="data-table">
                 <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="p-2">Medicine</th>
@@ -240,7 +240,7 @@ export default function PurchasesPage() {
           <EmptyState text="No purchase orders yet." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="pb-2">Order</th>
@@ -257,7 +257,10 @@ export default function PurchasesPage() {
                 {orders.map((o) => (
                   <tr key={o.id} className="border-t border-slate-100">
                     <td className="py-3">
-                      <Link href={`/purchases/order?id=${o.id}`} className="font-medium text-slate-900 hover:text-emerald-700">
+                      <Link
+                        href={`/purchases/order?id=${o.id}`}
+                        className="font-semibold text-slate-900 transition hover:text-emerald-700 hover:underline underline-offset-4"
+                      >
                         {o.orderNo}
                       </Link>
                     </td>
@@ -272,18 +275,24 @@ export default function PurchasesPage() {
                     <td className="py-3 text-right whitespace-nowrap">
                       {o.status === "draft" && (
                         <button
-                          className="mr-3 text-sm font-medium text-emerald-700"
+                          className="mr-1 rounded-lg px-2 py-1 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
                           onClick={() => setOrderStatus(o.id, "submitted")}
                         >
                           Submit
                         </button>
                       )}
                       {(o.status === "submitted" || o.status === "partial") && (
-                        <Link href={`/purchases/order?id=${o.id}`} className="mr-3 text-sm font-medium text-emerald-700">
+                        <Link
+                          href={`/purchases/order?id=${o.id}`}
+                          className="mr-1 rounded-lg px-2 py-1 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+                        >
                           Receive
                         </Link>
                       )}
-                      <Link href={`/purchases/order?id=${o.id}`} className="text-sm font-medium text-slate-600">
+                      <Link
+                        href={`/purchases/order?id=${o.id}`}
+                        className="rounded-lg px-2 py-1 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                      >
                         View
                       </Link>
                     </td>

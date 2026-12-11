@@ -33,7 +33,9 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader
+        eyebrow="Pharmacy MS"
         title="Procurement Dashboard"
+        subtitle="Medicines, suppliers, purchase orders and received stock in one place."
         action={
           <Link href="/purchases" className={buttonPrimary}>
             New purchase order
@@ -42,26 +44,30 @@ export default function Dashboard() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
-          label="Medicines"
-          value={medicines.length}
-          hint="Registered in the catalogue"
-        />
-        <Stat
-          label="Suppliers"
-          value={suppliers.length}
-          hint={`${suppliers.filter((s) => s.status === "active").length} active`}
-        />
-        <Stat
-          label="Open purchase orders"
-          value={pending.length}
-          hint="Draft, submitted or partly received"
-        />
-        <Stat
-          label="Goods receipts"
-          value={receipts.length}
-          hint="Stock received from suppliers"
-        />
+                  <Stat
+            tone="emerald"
+            label="Medicines"
+            value={medicines.length}
+            hint="Registered in the catalogue"
+          />
+          <Stat
+            tone="sky"
+            label="Suppliers"
+            value={suppliers.length}
+            hint={`${suppliers.filter((s) => s.status === "active").length} active`}
+          />
+          <Stat
+            tone="amber"
+            label="Open purchase orders"
+            value={pending.length}
+            hint="Draft, submitted or partly received"
+          />
+          <Stat
+            tone="violet"
+            label="Goods receipts"
+            value={receipts.length}
+            hint="Stock received from suppliers"
+          />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -70,7 +76,7 @@ export default function Dashboard() {
             <h2 className="font-semibold text-slate-900">Purchase orders</h2>
             <Link
               href="/purchases"
-              className="text-sm font-medium text-emerald-700"
+              className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 hover:underline underline-offset-4"
             >
               View all
             </Link>
@@ -79,7 +85,7 @@ export default function Dashboard() {
             <EmptyState text="No purchase orders yet." />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="data-table">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                     <th className="pb-2">Order</th>
@@ -120,7 +126,9 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <h2 className="mb-4 font-semibold text-slate-900">Module summary</h2>
+          <h2 className="mb-4 text-sm font-semibold tracking-tight text-slate-900">
+            Module summary
+          </h2>
           <dl className="space-y-3 text-sm">
             {[
               ["Total purchase value", `ETB ${orderedValue.toLocaleString()}`],
@@ -179,11 +187,17 @@ export default function Dashboard() {
               "/returns",
             ],
           ].map(([title, text, href]) => (
-            <li key={title} className="rounded-lg bg-slate-50 p-3">
-              <Link href={href} className="font-semibold text-emerald-700">
+            <li
+              key={title}
+              className="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-emerald-200 hover:bg-emerald-50/40"
+            >
+              <Link
+                href={href}
+                className="font-semibold text-slate-900 transition hover:text-emerald-700"
+              >
                 {title}
               </Link>
-              <p className="mt-1 leading-5">{text}</p>
+              <p className="mt-1.5 leading-5 text-slate-500">{text}</p>
             </li>
           ))}
         </ol>

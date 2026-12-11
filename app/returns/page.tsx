@@ -139,7 +139,7 @@ export default function ReturnsPage() {
           <EmptyState text="No supplier returns yet." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="pb-2">Return</th>

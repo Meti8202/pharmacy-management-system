@@ -147,7 +147,7 @@ export default function SuppliersPage() {
           <EmptyState text="No suppliers yet." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="pb-2">Supplier</th>
@@ -175,7 +175,7 @@ export default function SuppliersPage() {
                     <td className="py-3"><StatusBadge status={s.status} /></td>
                     <td className="py-3 text-right">
                       <button
-                        className="text-sm font-medium text-emerald-700"
+                        className="rounded-lg px-2 py-1 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
                         onClick={() => openEdit(s)}
                       >
                         Edit

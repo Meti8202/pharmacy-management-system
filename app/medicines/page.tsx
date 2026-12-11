@@ -237,7 +237,7 @@ export default function MedicinesPage() {
           <EmptyState text="No medicine matches your search." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="pb-2">Medicine</th>
@@ -283,13 +283,13 @@ export default function MedicinesPage() {
                       </td>
                       <td className="py-3 text-right whitespace-nowrap">
                         <button
-                          className="mr-2 text-sm font-medium text-emerald-700"
+                          className="mr-1 rounded-lg px-2 py-1 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
                           onClick={() => openEdit(m)}
                         >
                           Edit
                         </button>
                         <button
-                          className="text-sm font-medium text-red-600"
+                          className="rounded-lg px-2 py-1 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
                           onClick={() => deleteMedicine(m.id)}
                         >
                           Delete

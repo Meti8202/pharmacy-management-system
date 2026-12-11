@@ -33,7 +33,7 @@ export default function ReceivingPage() {
                 </div>
                 <Link
                   href={`/purchases/order?id=${o.id}`}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                  className="inline-flex items-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
                 >
                   Receive
                 </Link>
@@ -50,7 +50,10 @@ export default function ReceivingPage() {
         ) : (
           <div className="space-y-3">
             {receipts.map((r) => (
-              <div key={r.id} className="rounded-lg border border-slate-200 p-4">
+              <div
+                key={r.id}
+                className="rounded-xl border border-slate-200 p-4"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-medium text-slate-900">{r.receiptNo}</p>
@@ -63,7 +66,7 @@ export default function ReceivingPage() {
                     {r.receivedDate} · {r.receivedBy}
                   </p>
                 </div>
-                <table className="mt-3 w-full text-sm">
+                <table className="data-table mt-3">
                   <thead>
                     <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                       <th className="pb-1">Medicine</th>

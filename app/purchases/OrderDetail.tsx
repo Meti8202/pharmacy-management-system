@@ -108,7 +108,7 @@ export default function OrderDetail({ orderId }: { orderId: string }) {
         <Card className="lg:col-span-2">
           <h2 className="mb-3 font-semibold text-slate-900">Ordered items</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
                   <th className="pb-2">Medicine</th>
@@ -196,13 +196,20 @@ export default function OrderDetail({ orderId }: { orderId: string }) {
               const line = lines[item.medicineId];
               if (!line || remaining <= 0) {
                 return (
-                  <div key={item.id} className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+                                    <div
+                    key={item.id}
+                    className="flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-100 ring-inset"
+                  >
+                    <span className="text-emerald-600">✓</span>
                     {medicineName(item.medicineId)} — fully received.
                   </div>
                 );
               }
               return (
-                <div key={item.id} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-4">
+                <div
+                  key={item.id}
+                  className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 sm:grid-cols-4"
+                >
                   <div className="sm:col-span-4">
                     <p className="text-sm font-medium text-slate-900">{medicineName(item.medicineId)}</p>
                     <p className="text-xs text-slate-500">Outstanding quantity: {remaining}</p>
@@ -272,7 +279,10 @@ export default function OrderDetail({ orderId }: { orderId: string }) {
         ) : (
           <ul className="space-y-3">
             {orderReceipts.map((r) => (
-              <li key={r.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+              <li
+                key={r.id}
+                className="rounded-xl border border-slate-200 p-4 text-sm"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-medium text-slate-900">{r.receiptNo}</p>
                   <p className="text-slate-500">
