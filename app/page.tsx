@@ -1,69 +1,193 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { useLookups, useStore, stockOf } from "@/lib/store";
+import {
+  Card,
+  EmptyState,
+  PageHeader,
+  Stat,
+  StatusBadge,
+  buttonPrimary,
+} from "./components/ui";
+
+export default function Dashboard() {
+  const { medicines, suppliers, orders, receipts, batches, returns } =
+    useStore();
+  const { supplierName } = useLookups();
+
+  const pending = orders.filter(
+    (o) =>
+      o.status === "draft" ||
+      o.status === "submitted" ||
+      o.status === "partial",
+  );
+  const orderedValue = orders
+    .filter((o) => o.status !== "cancelled")
+    .reduce(
+      (sum, o) =>
+        sum + o.items.reduce((a, i) => a + i.quantity * i.unitCost, 0),
+      0,
+    );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div>
+      <PageHeader
+        title="Procurement Dashboard"
+        action={
+          <Link href="/purchases" className={buttonPrimary}>
+            New purchase order
+          </Link>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          label="Medicines"
+          value={medicines.length}
+          hint="Registered in the catalogue"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+        <Stat
+          label="Suppliers"
+          value={suppliers.length}
+          hint={`${suppliers.filter((s) => s.status === "active").length} active`}
+        />
+        <Stat
+          label="Open purchase orders"
+          value={pending.length}
+          hint="Draft, submitted or partly received"
+        />
+        <Stat
+          label="Goods receipts"
+          value={receipts.length}
+          hint="Stock received from suppliers"
+        />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-semibold text-slate-900">Purchase orders</h2>
+            <Link
+              href="/purchases"
+              className="text-sm font-medium text-emerald-700"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+              View all
+            </Link>
+          </div>
+          {orders.length === 0 ? (
+            <EmptyState text="No purchase orders yet." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
+                    <th className="pb-2">Order</th>
+                    <th className="pb-2">Supplier</th>
+                    <th className="pb-2">Status</th>
+                    <th className="pb-2 text-right">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.slice(0, 5).map((o) => (
+                    <tr key={o.id} className="border-t border-slate-100">
+                      <td className="py-2.5">
+                        <Link
+                          href={`/purchases/order?id=${o.id}`}
+                          className="font-medium text-slate-900 hover:text-emerald-700"
+                        >
+                          {o.orderNo}
+                        </Link>
+                      </td>
+                      <td className="py-2.5 text-slate-600">
+                        {supplierName(o.supplierId)}
+                      </td>
+                      <td className="py-2.5">
+                        <StatusBadge status={o.status} />
+                      </td>
+                      <td className="py-2.5 text-right text-slate-700">
+                        ETB{" "}
+                        {o.items
+                          .reduce((a, i) => a + i.quantity * i.unitCost, 0)
+                          .toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <h2 className="mb-4 font-semibold text-slate-900">Module summary</h2>
+          <dl className="space-y-3 text-sm">
+            {[
+              ["Total purchase value", `ETB ${orderedValue.toLocaleString()}`],
+              ["Batches in stock", String(batches.length)],
+              [
+                "Total stock units",
+                String(batches.reduce((a, b) => a + b.quantity, 0)),
+              ],
+              ["Supplier returns", String(returns.length)],
+              [
+                "Medicines with zero stock",
+                String(
+                  medicines.filter((m) => stockOf(batches, m.id) === 0).length,
+                ),
+              ],
+            ].map(([k, v]) => (
+              <div
+                key={k}
+                className="flex items-center justify-between border-b border-slate-100 pb-2 last:border-0"
+              >
+                <dt className="text-slate-600">{k}</dt>
+                <dd className="font-semibold text-slate-900">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      </div>
+
+      <Card className="mt-6">
+        <h2 className="mb-3 font-semibold text-slate-900">Workflow you own</h2>
+        <ol className="grid gap-3 text-sm text-slate-600 sm:grid-cols-2 lg:grid-cols-5">
+          {[
+            [
+              "1. Register medicine",
+              "Brand, generic name, category, dosage form, strength and prices.",
+              "/medicines",
+            ],
+            [
+              "2. Register supplier",
+              "Contact details and profile for the supplier.",
+              "/suppliers",
+            ],
+            [
+              "3. Create order",
+              "Select supplier, add medicines and quantities.",
+              "/purchases",
+            ],
+            [
+              "4. Receive stock",
+              "Enter batch number and expiry date for each batch.",
+              "/receiving",
+            ],
+            [
+              "5. Handle returns",
+              "Send damaged or wrong items back to the supplier.",
+              "/returns",
+            ],
+          ].map(([title, text, href]) => (
+            <li key={title} className="rounded-lg bg-slate-50 p-3">
+              <Link href={href} className="font-semibold text-emerald-700">
+                {title}
+              </Link>
+              <p className="mt-1 leading-5">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </Card>
     </div>
   );
 }
